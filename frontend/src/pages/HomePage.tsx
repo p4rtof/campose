@@ -21,12 +21,7 @@ const TILES = [
   { c: 'Festival', n: 'Pensi Sekolah', l: 'Bandung', y: 2026, r: [273, 440, 305, 211] },
 ]
 const CATS = ['Semua', 'Wedding', 'Corporate', 'Campus', 'School', 'Birthday', 'Festival']
-const OCC = [
-  ['heart', 'Pernikahan', 'Abadikan hari bahagia bersama semua tamu.'], ['users', 'Acara Keluarga', 'Foto bareng keluarga besar, tanpa antre.'],
-  ['gift', 'Perayaan Privat', 'Syukuran, lamaran, dan pesta kecil.'], ['book', 'Sekolah & Reuni', 'Wisuda, class meeting, hingga reuni akbar.'],
-  ['case', 'Corporate & Brand Activation', 'Booth bermerek untuk branding acara.'], ['music', 'Festival', 'Antrean ramai tetap lancar, cetak instan.'],
-  ['star', 'Ulang Tahun', 'Props seru untuk pesta yang tak terlupakan.'], ['award', 'Acara Kampus', 'Dies natalis, orientasi, dan konser kampus.'],
-]
+
 const REVIEWS = [
   ['Rina Anggraini', 'Booth-nya seru banget! Tamu pernikahan kami antre terus dan hasil cetaknya bagus.'],
   ['Dimas Pratama', 'Tim ramah dan on time. Template sesuai brand kantor, hasilnya rapi.'],
@@ -126,18 +121,15 @@ export function HomePage() {
         </div>
       )}
 
-      {/* OCCASION */}
-      <section className="py-12 md:py-24 bg-[#f3f8fe]">
-        <div className="max-w-[1280px] mx-auto px-5 md:px-8">
-          <h2 className="text-center text-2xl md:text-4xl font-extrabold uppercase"><span className="text-royal">Perfect</span> for Every Occasion</h2>
-          <p className="text-center mt-3 text-ink/70">Apa pun acaranya, Campose siap bikin semua orang tersenyum.</p>
-          <div className="mt-8 md:mt-12 grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-6">
-            {OCC.map(([ic, t, d]) => (
-              <div key={t} className="card p-5 md:p-7 flex md:block items-center md:items-start gap-4 hover:-translate-y-1.5 transition duration-300">
-                <span className="w-14 h-14 shrink-0 rounded-2xl bg-brand text-white grid place-items-center"><Icon n={ic} s={26} /></span>
-                <div><h3 className="md:mt-5 font-bold text-base md:text-lg leading-snug">{t}</h3>
-                <p className="mt-1 md:mt-2 text-sm text-ink/65 leading-relaxed">{d}</p></div>
-              </div>
+      {/* OCCASION — chip strip */}
+      <section className="py-8 md:py-12 bg-[#f3f8fe]">
+        <div className="max-w-[1280px] mx-auto px-5 md:px-8 text-center">
+          <p className="eyebrow">Perfect for Every Occasion</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2 md:gap-3">
+            {['Pernikahan', 'Acara Keluarga', 'Perayaan Privat', 'Sekolah & Reuni', 'Corporate & Brand Activation', 'Festival', 'Ulang Tahun', 'Acara Kampus'].map((t) => (
+              <span key={t} className="px-4 py-2 rounded-full bg-white border border-brand/20 text-sm font-medium text-ink/80 shadow-sm">
+                {t}
+              </span>
             ))}
           </div>
         </div>
