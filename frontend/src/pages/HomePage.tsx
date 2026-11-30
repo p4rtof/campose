@@ -22,6 +22,8 @@ const TILES = [
 ]
 const CATS = ['Semua', 'Wedding', 'Corporate', 'Campus', 'School', 'Birthday', 'Festival']
 
+const ROTS = [-3, 1.5, -1, 2.5, -2, 1, -1.5, 3, -0.5, 2, -2.5, 1]
+
 const REVIEWS = [
   ['Rina Anggraini', 'Booth-nya seru banget! Tamu pernikahan kami antre terus dan hasil cetaknya bagus.'],
   ['Dimas Pratama', 'Tim ramah dan on time. Template sesuai brand kantor, hasilnya rapi.'],
@@ -94,15 +96,31 @@ export function HomePage() {
           <div className="mt-8 flex justify-center gap-3 flex-wrap" role="tablist">
             {CATS.map((c) => <button key={c} className="chip" data-on={cat === c} onClick={() => setCat(c)}>{c}</button>)}
           </div>
-          <div className="mt-8 md:mt-10 columns-2 md:columns-3 gap-3 md:gap-5">
+          <div className="mt-10 md:mt-14 flex flex-wrap justify-center gap-6 md:gap-8">
             {shown.map((t, i) => (
-              <figure key={cat + i} className="pop relative mb-3 md:mb-5 break-inside-avoid rounded-2xl md:rounded-3xl overflow-hidden group bg-[#F3F6FB] cursor-pointer" onClick={() => setSel(t)} style={{ animationDelay: `${i * 40}ms` }}>
-                <div className="grayscale group-hover:grayscale-0 group-hover:scale-105 transition duration-700 ease-out" style={col(...(t.r as [number, number, number, number]))} />
-                <div className="absolute inset-x-0 bottom-0 pt-14 md:pt-20 px-3 md:px-5 pb-3 md:pb-4 bg-gradient-to-t from-black/85 via-black/45 to-transparent text-white">
-                  <span className="inline-block text-xs font-semibold uppercase tracking-wider bg-brand px-2.5 py-0.5 rounded-full">{t.c}</span>
-                  <figcaption className="mt-1.5 text-xs md:text-sm font-semibold leading-snug">{t.n} - {t.l} - {t.y}</figcaption>
+              <figure
+                key={cat + i}
+                onClick={() => setSel(t)}
+                className="pop cursor-pointer bg-white shadow-xl hover:shadow-2xl hover:scale-[1.04] transition-all duration-300 ease-out"
+                style={{
+                  rotate: `${ROTS[i % ROTS.length]}deg`,
+                  animationDelay: `${i * 40}ms`,
+                  padding: '10px 10px 0 10px',
+                  width: 'clamp(140px, 28vw, 220px)',
+                  borderRadius: '4px',
+                }}
+              >
+                {/* foto */}
+                <div
+                  className="w-full grayscale group-hover:grayscale-0"
+                  style={{ ...col(...(t.r as [number, number, number, number])), aspectRatio: '4 / 5' }}
+                />
+                {/* stub biru */}
+                <div className="bg-brand mt-0 mx-[-10px] py-3 px-3 flex flex-col gap-0.5" style={{ marginBottom: 0 }}>
+                  <span className="text-white/70 text-[10px] font-bold uppercase tracking-widest">{t.c}</span>
+                  <figcaption className="text-white text-xs font-semibold leading-snug truncate">{t.n}</figcaption>
+                  <span className="text-white/60 text-[10px] leading-none">{t.l} · {t.y}</span>
                 </div>
-                <button onClick={() => setSel(t)} className="hidden md:block absolute top-4 right-4 h-10 px-4 rounded-full bg-white text-brand text-sm font-semibold shadow-lg opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus:opacity-100 transition">Lihat Detail</button>
               </figure>
             ))}
           </div>
