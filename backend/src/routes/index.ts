@@ -10,6 +10,7 @@ import { freeSlots, monthStatus } from '../services/availability.service.js'
 import { createBooking, getBooking } from '../services/booking.service.js'
 import { handleChat } from '../services/chat.service.js'
 import { uploadMiddleware } from '../lib/upload.js'
+import { signBookingToken, verifyBookingToken } from '../lib/jwt.js'
 import {
   createOrGetPayment,
   uploadPaymentProof,
@@ -107,18 +108,25 @@ routes.post('/bookings', validate(S.bookingBody), wrap(async (req, res) => {
     })
   }
   res.status(201).json(ok({
-    code: b.code, status: b.status, packageName: b.package.name,
+    code: b.code, token: signBookingToken(b.code), status: b.status, packageName: b.package.name,
     eventDate: req.body.eventDate, startTime: b.startTime, endTime: b.endTime,
     subtotal: b.subtotal, discount: b.discount, total: b.total, paymentDeadline: b.paymentDeadline,
   }))
 }))
 routes.get('/bookings/:code', wrap(async (req, res) => {
+  if (!verifyBookingToken(req.params.code, req.query.token)) {
+    throw new AppError(403, 'FORBIDDEN', 'Akses ditolak: token akses booking diperlukan atau tidak valid')
+  }
   res.json(ok(await getBooking(req.params.code)))
 }))
 
 // ── Pembayaran Manual (tanpa payment gateway) ──
 // 1. Buat / ambil payment untuk booking ini
 routes.post('/bookings/:code/payments', wrap(async (req, res) => {
+  const token = req.query.token ?? req.body?.token
+  if (!verifyBookingToken(req.params.code, token)) {
+    throw new AppError(403, 'FORBIDDEN', 'Akses ditolak: token akses booking diperlukan atau tidak valid')
+  }
   const method = (req.body.method as string) || 'TRANSFER_MANUAL'
   const payment = await createOrGetPayment(req.params.code, method as any)
   res.status(201).json(ok(payment))
@@ -126,11 +134,24 @@ routes.post('/bookings/:code/payments', wrap(async (req, res) => {
 
 // 2. Cek status pembayaran untuk booking tertentu (polling oleh customer)
 routes.get('/bookings/:code/payment-status', wrap(async (req, res) => {
+  if (!verifyBookingToken(req.params.code, req.query.token)) {
+    throw new AppError(403, 'FORBIDDEN', 'Akses ditolak: token akses booking diperlukan atau tidak valid')
+  }
   res.json(ok(await checkBookingPaymentStatus(req.params.code)))
 }))
 
 // 3. Upload bukti bayar
-routes.post('/payments/:id/upload-proof', (req, res, next) => {
+routes.post('/payments/:id/upload-proof', wrap(async (req, _res, next) => {
+  const p = await prisma.payment.findUnique({
+    where: { id: req.params.id },
+    select: { booking: { select: { code: true } } },
+  })
+  if (!p) throw new AppError(404, 'NOT_FOUND', 'Pembayaran tidak ditemukan')
+  if (!verifyBookingToken(p.booking.code, req.query.token)) {
+    throw new AppError(403, 'FORBIDDEN', 'Akses ditolak: token akses booking diperlukan atau tidak valid')
+  }
+  next()
+}), (req, res, next) => {
   uploadMiddleware(req, res, (err) => {
     if (err) return next(new AppError(400, 'UPLOAD_ERROR', err.message))
     next()
@@ -146,6 +167,14 @@ routes.post('/payments/:id/upload-proof', (req, res, next) => {
 
 // 4. Get payment by ID
 routes.get('/payments/:id', wrap(async (req, res) => {
+  const p = await prisma.payment.findUnique({
+    where: { id: req.params.id },
+    select: { booking: { select: { code: true } } },
+  })
+  if (!p) throw new AppError(404, 'NOT_FOUND', 'Pembayaran tidak ditemukan')
+  if (!verifyBookingToken(p.booking.code, req.query.token)) {
+    throw new AppError(403, 'FORBIDDEN', 'Akses ditolak: token akses booking diperlukan atau tidak valid')
+  }
   res.json(ok(await getPaymentById(req.params.id)))
 }))
 

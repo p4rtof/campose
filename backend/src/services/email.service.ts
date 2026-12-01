@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { signBookingToken } from '../lib/jwt.js'
 
 // Inisialisasi transporter email
 function getTransporter() {
@@ -274,7 +275,7 @@ export async function sendBookingRejectedEmail(data: BookingEmailData, reason?: 
       </p>
 
       <div style="text-align: center; margin-top: 24px;">
-        <a href="http://localhost:5173/invoice?code=${data.code}" class="btn">
+        <a href="${(process.env.FRONTEND_URL || (process.env.ADMIN_DASHBOARD_URL ? process.env.ADMIN_DASHBOARD_URL.replace(/\/admin\/?$/, '') : 'https://campose.web.id'))}/invoice?code=${data.code}&token=${signBookingToken(data.code)}" class="btn">
           📸 Unggah Ulang Bukti Pembayaran
         </a>
       </div>

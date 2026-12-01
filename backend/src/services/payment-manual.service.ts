@@ -118,6 +118,13 @@ export async function getPaymentById(id: string) {
   return p
 }
 
+function maskEmail(email: string): string {
+  const [local, domain] = email.split('@')
+  if (!domain) return '***'
+  const visible = local.slice(0, Math.min(2, local.length))
+  return `${visible}***@${domain}`
+}
+
 export async function checkBookingPaymentStatus(code: string) {
   const b = await prisma.booking.findUnique({
     where: { code },
@@ -135,19 +142,15 @@ export async function checkBookingPaymentStatus(code: string) {
     bookingStatus: b.status,
     paymentStatus: payment?.status ?? null,
     paymentId: payment?.id ?? null,
-    proofUrl: payment?.paymentProofUrl ?? null,
     adminNote: payment?.adminNote ?? null,
     booking: {
       code: b.code,
       customerName: b.customerName,
-      email: b.email,
-      whatsapp: b.whatsapp,
+      email: maskEmail(b.email),
       eventDate: b.eventDate,
       startTime: b.startTime,
       endTime: b.endTime,
       location: b.location,
-      eventName: b.eventName,
-      eventType: b.eventType,
       total: b.total,
       package: b.package,
     },

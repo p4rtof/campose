@@ -399,7 +399,12 @@ export function DetailPage() {
       const result = await res.json()
 
       if (res.ok && result.data) {
-        navigate(`/invoice?code=${result.data.code}`)
+        const bkToken = result.data.token || ''
+        if (bkToken) {
+          sessionStorage.setItem(`campose-bk-token-${result.data.code}`, bkToken)
+        }
+        const tokenQuery = bkToken ? `&token=${encodeURIComponent(bkToken)}` : ''
+        navigate(`/invoice?code=${result.data.code}${tokenQuery}`)
       } else {
         alert(result.error?.message || result.message || 'Gagal membuat booking. Jam mungkin baru saja dipesan oleh orang lain.')
         // Refresh ketersediaan

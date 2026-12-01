@@ -31,12 +31,22 @@ export function PaymentPage() {
 
   const queryParams = new URLSearchParams(window.location.search)
   const invoiceCode = queryParams.get('code') || 'CMP-0001'
+  const urlToken = queryParams.get('token') || ''
+  const token = urlToken || sessionStorage.getItem(`campose-bk-token-${invoiceCode}`) || ''
+  const qs = token ? `?token=${encodeURIComponent(token)}` : ''
   const BASE_URL = import.meta.env.VITE_API_URL ;
 
   useEffect(() => {
+    if (urlToken) {
+      sessionStorage.setItem(`campose-bk-token-${invoiceCode}`, urlToken)
+    }
     const init = async () => {
       try {
-        const statusRes = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payment-status`)
+        const statusRes = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payment-status${qs}`)
+        if (statusRes.status === 403 || statusRes.status === 404) {
+          setLoading(false)
+          return
+        }
         const statusData = await statusRes.json()
         if (statusRes.ok && statusData.data) {
           setPaymentStatus(statusData.data.paymentStatus)
@@ -49,7 +59,7 @@ export function PaymentPage() {
           }
         }
 
-        const res = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payments`, {
+        const res = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payments${qs}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ method: 'TRANSFER_MANUAL' }),
@@ -66,12 +76,15 @@ export function PaymentPage() {
       }
     }
     init()
-  }, [invoiceCode])
+  }, [invoiceCode, qs, urlToken])
 
+  const hasBooking = Boolean(booking)
   useEffect(() => {
+    if (!hasBooking) return
     const poll = async () => {
       try {
-        const res = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payment-status`)
+        const res = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payment-status${qs}`)
+        if (res.status === 403) return
         const data = await res.json()
         if (res.ok && data.data) {
           setPaymentStatus(data.data.paymentStatus)
@@ -82,7 +95,7 @@ export function PaymentPage() {
     }
     const interval = setInterval(poll, 5000)
     return () => clearInterval(interval)
-  }, [invoiceCode])
+  }, [invoiceCode, qs, hasBooking])
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -120,7 +133,7 @@ export function PaymentPage() {
     try {
       const form = new FormData()
       form.append('proof', file)
-      const res = await fetch(`${BASE_URL}/api/v1/payments/${paymentId}/upload-proof`, {
+      const res = await fetch(`${BASE_URL}/api/v1/payments/${paymentId}/upload-proof${qs}`, {
         method: 'POST',
         body: form,
       })

@@ -34,7 +34,10 @@ const calcTotal = (b: any) => {
    ════════════════════════════════════════════════════════════════ */
 
 export function InvoicePage() {
-  const code = new URLSearchParams(window.location.search).get('code') || ''
+  const params = new URLSearchParams(window.location.search)
+  const code = params.get('code') || ''
+  const urlToken = params.get('token') || ''
+  const token = urlToken || (code ? sessionStorage.getItem(`campose-bk-token-${code}`) || '' : '')
 
   const [bk, setBk] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -47,9 +50,13 @@ export function InvoicePage() {
       setLoading(false)
       return
     }
+    if (urlToken) {
+      sessionStorage.setItem(`campose-bk-token-${code}`, urlToken)
+    }
     ;(async () => {
       try {
-        const res = await fetch(`${BASE_URL}/api/v1/bookings/${code}`)
+        const qs = token ? `?token=${encodeURIComponent(token)}` : ''
+        const res = await fetch(`${BASE_URL}/api/v1/bookings/${code}${qs}`)
         if (!res.ok) {
           const d = await res.json().catch(() => ({}))
           setError(d.error?.message || `HTTP ${res.status}`)
@@ -347,7 +354,7 @@ export function InvoicePage() {
         <div data-noprint className="mt-6 max-w-[860px] mx-auto flex flex-col md:flex-row gap-3 md:gap-4 mb-12">
           {!paid && (
             <button
-              onClick={() => navigate(`/pembayaran?code=${code}`)}
+              onClick={() => navigate(`/pembayaran?code=${code}${token ? `&token=${encodeURIComponent(token)}` : ''}`)}
               className="btn btn-primary !h-14 md:flex-1 text-base"
             >
               Bayar Sekarang
