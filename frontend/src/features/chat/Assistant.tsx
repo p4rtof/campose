@@ -173,20 +173,8 @@ export function Assistant() {
             )}
             <div id="chat-end" />
           </div>
-          <div className="px-4 pt-3 flex flex-wrap gap-2 border-t border-[#e3edf9]">
-            {['Cek tanggal Photobooth', 'Harga paket', 'Lokasi Photobox', 'Voucher', 'Hubungi CS'].map((q) => (
-              <button
-                key={q}
-                disabled={loading}
-                onClick={() => send(q)}
-                className="h-9 px-4 rounded-full border border-brand text-brand text-[13px] font-medium hover:bg-brand hover:text-white transition disabled:opacity-50"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
           <form
-            className="p-4 flex gap-2"
+            className="p-4 flex gap-2 border-t border-[#e3edf9]"
             onSubmit={(e) => {
               e.preventDefault()
               send(text)
