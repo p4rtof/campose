@@ -18,6 +18,7 @@ import {
   getPaymentById,
 } from '../services/payment-manual.service.js'
 import { sendPartnershipEmail } from '../services/email.service.js'
+import { sendBookingCreatedEmail } from '../services/email.service.js'
 
 export const routes = Router()
 
@@ -107,8 +108,26 @@ routes.post('/bookings', validate(S.bookingBody), wrap(async (req, res) => {
       endTime: b.endTime,
     })
   }
+
+  // Kirim email konfirmasi booking ke customer
+  const bookingToken = signBookingToken(b.code)
+  sendBookingCreatedEmail({
+    code: b.code,
+    token: bookingToken,
+    customerName: b.customerName,
+    email: b.email,
+    whatsapp: b.whatsapp,
+    eventDate: req.body.eventDate,
+    startTime: b.startTime,
+    endTime: b.endTime,
+    location: b.location,
+    package: { name: b.package.name, hours: b.package.hours, price: b.package.price },
+    total: b.total,
+    paymentDeadline: b.paymentDeadline,
+  }).catch(err => console.error('Gagal mengirim email konfirmasi booking:', err))
+
   res.status(201).json(ok({
-    code: b.code, token: signBookingToken(b.code), status: b.status, packageName: b.package.name,
+    code: b.code, token: bookingToken, status: b.status, packageName: b.package.name,
     eventDate: req.body.eventDate, startTime: b.startTime, endTime: b.endTime,
     subtotal: b.subtotal, discount: b.discount, total: b.total, paymentDeadline: b.paymentDeadline,
   }))

@@ -94,6 +94,155 @@ export function formatDateIndo(dateStr: Date | string) {
   }
 }
 
+function getFrontendUrl(): string {
+  return process.env.FRONTEND_URL || 
+    (process.env.ADMIN_DASHBOARD_URL?.replace(/\/admin\/?$/, '') || 'https://campose.web.id')
+}
+
+function getSupportEmail(): string {
+  return process.env.SUPPORT_EMAIL || process.env.SMTP_USER || 'hello@campose.id'
+}
+
+export interface BookingCreatedEmailData {
+  code: string
+  token: string
+  customerName: string
+  email: string
+  whatsapp: string
+  eventDate: Date | string
+  startTime: string
+  endTime: string
+  location: string
+  package: {
+    name: string
+    hours: number
+    price: number
+  }
+  total: number
+  paymentDeadline: Date
+}
+
+/**
+ * Kirim email konfirmasi booking ke customer (saat booking dibuat, sebelum bayar)
+ */
+export async function sendBookingCreatedEmail(data: BookingCreatedEmailData) {
+  const frontendUrl = getFrontendUrl()
+  const supportEmail = getSupportEmail()
+  const formattedDate = formatDateIndo(data.eventDate)
+  const formattedTotal = formatRupiah(data.total)
+  const formattedDeadline = formatDateIndo(data.paymentDeadline)
+
+  const paymentLink = `${frontendUrl}/pembayaran?code=${data.code}&token=${data.token}`
+  const invoiceLink = `${frontendUrl}/invoice?code=${data.code}&token=${data.token}`
+  const waNumber = data.whatsapp.replace(/^0/, '62').replace(/\D/g, '')
+  const waLink = `https://wa.me/${waNumber}`
+
+  const html = `
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Campose Photobooth Berhasil</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f6f8fb; margin: 0; padding: 24px; color: #1e293b; }
+    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1A76D2 0%, #0D47A1 100%); padding: 32px 24px; text-align: center; color: #ffffff; }
+    .header h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: 1px; }
+    .header p { margin: 8px 0 0; font-size: 14px; opacity: 0.9; }
+    .badge-new { display: inline-block; background-color: #f59e0b; color: white; padding: 6px 16px; border-radius: 9999px; font-size: 13px; font-weight: 700; margin-top: 14px; }
+    .body { padding: 32px 24px; }
+    .greeting { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+    .intro { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 24px; }
+    .card { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .card-title { font-size: 15px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 14px; }
+    .row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; }
+    .row .label { color: #64748b; font-weight: 500; }
+    .row .value { color: #0f172a; font-weight: 600; text-align: right; }
+    .total-row { border-top: 1px dashed #cbd5e1; padding-top: 12px; margin-top: 12px; font-size: 15px; }
+    .total-row .value { color: #1a76d2; font-size: 18px; font-weight: 800; }
+    .alert-box { background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 14px 16px; border-radius: 6px; margin-bottom: 24px; font-size: 13px; color: #92400e; }
+    .footer { background-color: #f1f5f9; padding: 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; }
+    .btn { display: inline-block; background-color: #1a76d2; color: #ffffff !important; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 700; font-size: 14px; margin: 4px; }
+    .btn-secondary { display: inline-block; background-color: #ffffff; color: #1a76d2 !important; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 700; font-size: 14px; margin: 4px; border: 2px solid #1a76d2; }
+    .btn-whatsapp { display: inline-block; background-color: #25D366; color: #ffffff !important; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 700; font-size: 14px; margin: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>CAMPOSE PHOTOBOOTH</h1>
+      <p>Instant Memories, Endless Fun</p>
+      <div class="badge-new">📝 BOOKING DIBUAT - MENUNGGU PEMBAYARAN</div>
+    </div>
+    <div class="body">
+      <div class="greeting">Halo, ${data.customerName}! 👋</div>
+      <p class="intro">
+        Terima kasih telah melakukan pemesanan di <b>Campose Photobooth</b>. 
+        Booking kamu dengan kode <b>${data.code}</b> telah berhasil dibuat dan menunggu pembayaran.
+      </p>
+
+      <div class="alert-box">
+        ⏰ <b>Batas waktu pembayaran: ${formattedDeadline}</b><br/>
+        Pastikan pembayaran dilakukan sebelum batas waktu agar slot booking tidak hangus.
+      </div>
+
+      <div class="card">
+        <div class="card-title">📋 Rincian Pesanan</div>
+        <div class="row"><span class="label">Kode Booking : </span><span class="value"> ${data.code}</span></div>
+        <div class="row"><span class="label">Paket Photobooth : </span><span class="value"> ${data.package.name} (${data.package.hours} Jam)</span></div>
+        <div class="row"><span class="label">Tanggal Acara : </span><span class="value"> ${formattedDate}</span></div>
+        <div class="row"><span class="label">Waktu Layanan : </span><span class="value"> ${data.startTime} - ${data.endTime} WIB</span></div>
+        <div class="row"><span class="label">Lokasi / Venue : </span><span class="value"> ${data.location}</span></div>
+        <div class="row total-row"><span class="label">Total Pembayaran : </span><span class="value"> ${formattedTotal}</span></div>
+      </div>
+
+      <p style="font-size: 14px; color: #475569; line-height: 1.6;">
+        Silakan lakukan pembayaran sesuai total di atas, lalu upload bukti transfer melalui halaman pembayaran di bawah:
+      </p>
+
+      <div style="text-align: center; margin: 24px 0;">
+        <a href="${paymentLink}" class="btn">💳 Bayar Sekarang</a>
+        <a href="${invoiceLink}" class="btn-secondary">📄 Lihat Invoice</a>
+      </div>
+
+      <p style="font-size: 13px; color: #64748b; margin-top: 16px; line-height: 1.5;">
+        <b>📌 Simpan link ini!</b><br/>
+        Link di atas bisa dibuka kapan saja tanpa perlu login. 
+        Jika ingin membuka dari perangkat lain, cukup klik tombol di atas atau buka kembali email ini.
+      </p>
+
+      <div style="text-align: center; margin-top: 20px;">
+        <p style="font-size: 13px; color: #64748b; margin-bottom: 8px;">Butuh bantuan? Hubungi kami via WhatsApp:</p>
+        <a href="${waLink}" class="btn-whatsapp">💬 Chat WhatsApp</a>
+      </div>
+    </div>
+    <div class="footer">
+      <p><b>Campose Photobooth Official</b><br/>
+      Email: ${supportEmail} | WhatsApp: 0821-2477-8747</p>
+      <p style="margin-top: 8px; color: #94a3b8;">Email ini dibuat secara otomatis oleh sistem Campose Photobooth.</p>
+    </div>
+  </div>
+</body>
+</html>
+`
+
+  try {
+    const info = await transporter.sendMail({
+      from: DEFAULT_FROM,
+      to: data.email,
+      replyTo: supportEmail,
+      subject: `[Campose] Booking ${data.code} Berhasil - Silakan Lanjut Pembayaran`,
+      html,
+    })
+    console.log(`✉️ Email konfirmasi booking terkirim ke ${data.email} (${data.code}). MessageId:`, info.messageId || 'resend-api')
+    return { success: true, info }
+  } catch (err) {
+    console.error(`❌ Gagal mengirim email konfirmasi booking ke ${data.email}:`, err)
+    return { success: false, error: err }
+  }
+}
+
 /**
  * Kirim email konfirmasi (ACC) pembayaran & detail pesanan lengkap ke customer
  */
@@ -275,14 +424,14 @@ export async function sendBookingRejectedEmail(data: BookingEmailData, reason?: 
       </p>
 
       <div style="text-align: center; margin-top: 24px;">
-        <a href="${(process.env.FRONTEND_URL || (process.env.ADMIN_DASHBOARD_URL ? process.env.ADMIN_DASHBOARD_URL.replace(/\/admin\/?$/, '') : 'https://campose.web.id'))}/invoice?code=${data.code}&token=${signBookingToken(data.code)}" class="btn">
+        <a href="${getFrontendUrl()}/invoice?code=${data.code}&token=${signBookingToken(data.code)}" class="btn">
           📸 Unggah Ulang Bukti Pembayaran
         </a>
       </div>
     </div>
     <div class="footer">
       <p><b>Campose Photobooth Official</b><br />
-      Email: support@campose.id | WhatsApp: 0812-3456-7890</p>
+      Email: ${getSupportEmail()} | WhatsApp: 0821-2477-8747</p>
       <p style="margin-top: 8px; color: #94a3b8;">Email ini dibuat secara otomatis oleh sistem Campose Photobooth.</p>
     </div>
   </div>
