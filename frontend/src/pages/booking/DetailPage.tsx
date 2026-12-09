@@ -75,7 +75,7 @@ export function DetailPage() {
   const dim = new Date(selectedYear, b.month, 0).getDate()
 
   const [dbMonthStatus, setDbMonthStatus] = useState<Record<string, { status: string; busyRanges?: any[] }>>({})
-  const [slotsAvailability, setSlotsAvailability] = useState<Record<string, { available: boolean; reason?: string }>>({})
+  const [slotsAvailability, setSlotsAvailability] = useState<Record<string, { available: boolean; reason?: string; availableUnits?: number }>>({})
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [dbPackages, setDbPackages] = useState<any[]>([])
   const [dbAddons, setDbAddons] = useState<any[]>([])
@@ -218,9 +218,9 @@ export function DetailPage() {
       const res = await fetch(`${BASE_URL}/api/v1/availability/slots?date=${dateStr}&hours=${packageHours}`)
       const data = await res.json()
       if (res.ok && data.data?.slots) {
-        const slotMap: Record<string, { available: boolean; reason?: string }> = {}
+        const slotMap: Record<string, { available: boolean; reason?: string; availableUnits?: number }> = {}
         data.data.slots.forEach((s: any) => {
-          slotMap[s.start] = { available: s.available, reason: s.reason }
+          slotMap[s.start] = { available: s.available, reason: s.reason, availableUnits: s.availableUnits }
         })
         setSlotsAvailability(slotMap)
       }
@@ -283,6 +283,19 @@ export function DetailPage() {
       return 'lewat'
     }
 
+    // Cek H-7 rule (minimal booking 7 hari dari hari ini)
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const minDate = new Date(today)
+    minDate.setDate(minDate.getDate() + 7)
+    
+    const selectedDate = new Date(selectedYear, b.month - 1, day)
+    selectedDate.setHours(0, 0, 0, 0)
+    
+    if (selectedDate < minDate) {
+      return 'penuh'
+    }
+
     const dateKey = `${selectedYear}-${String(b.month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
     
     if (blockedDates.has(dateKey)) {
@@ -300,7 +313,7 @@ export function DetailPage() {
   }
 
   // Cek ketersediaan slot jam tertentu
-  const isSlotAvailable = (slotStr: string): { available: boolean; reason?: string } => {
+  const isSlotAvailable = (slotStr: string): { available: boolean; reason?: string; availableUnits?: number } => {
     if (!b.day) return { available: false, reason: 'Pilih tanggal terlebih dahulu' }
 
     // 1. Cek jika tanggal kemarin
@@ -579,37 +592,41 @@ export function DetailPage() {
                     {loadingSlots ? (
                       <div className="py-8 text-center text-xs text-ink/50">Memuat jam yang tersedia dari database...</div>
                     ) : (
-                      <div className="pop mt-5 grid grid-cols-3 gap-2.5">
-                        {SLOTS.map((s) => {
-                          const slotCheck = isSlotAvailable(s)
-                          const isAvailable = slotCheck.available
-                          const isSelected = b.time === s
+                      <>
+                        <div className="pop mt-5 grid grid-cols-3 gap-2.5">
+                          {SLOTS.map((s) => {
+                            const slotCheck = isSlotAvailable(s)
+                            const isAvailable = slotCheck.available
+                            const isSelected = b.time === s
 
-                          return (
-                            <button
-                              key={s}
-                              type="button"
-                              data-on={isSelected}
-                              disabled={!isAvailable}
-                              onClick={() => set({ time: s })}
-                              title={isAvailable ? `Pilih jam ${s}` : slotCheck.reason || 'Tidak tersedia'}
-                              className={`chip !px-0 flex flex-col items-center justify-center h-12 transition ${
-                                !isAvailable
-                                  ? '!bg-slate-100 !text-slate-400 !border-slate-200 line-through cursor-not-allowed opacity-50'
-                                  : isSelected
-                                    ? '!bg-brand !text-white !border-brand shadow-sm font-bold'
-                                    : 'hover:border-brand hover:text-brand'
-                              }`}
-                            >
-                              <span className="text-sm font-semibold">{s}</span>
-                            </button>
-                          )
-                        })}
-                      </div>
+                            return (
+                              <button
+                                key={s}
+                                type="button"
+                                data-on={isSelected}
+                                disabled={!isAvailable}
+                                onClick={() => set({ time: s })}
+                                title={isAvailable ? `Pilih jam ${s}` : slotCheck.reason || 'Tidak tersedia'}
+                                className={`chip !px-0 flex flex-col items-center justify-center h-12 transition ${
+                                  !isAvailable
+                                    ? '!bg-slate-100 !text-slate-400 !border-slate-200 line-through cursor-not-allowed opacity-50'
+                                    : isSelected
+                                      ? '!bg-brand !text-white !border-brand shadow-sm font-bold'
+                                      : 'hover:border-brand hover:text-brand'
+                                }`}
+                              >
+                                <span className="text-sm font-semibold">{s}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                        {b.time && slotsAvailability[b.time]?.availableUnits === 1 && (
+                          <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm">
+                            <b>⚠️ Tersisa 1 Unit</b> — Mohon konfirmasi ketersediaan lokasi & operator via WhatsApp Admin sebelum melanjutkan pembayaran.
+                          </div>
+                        )}
+                      </>
                     )}
-                    <p className="mt-4 text-xs text-ink/60 leading-relaxed">
-                      💡 <b>Keterangan:</b> Jika paket <b>{p?.title}</b> dipesan di jam tertentu, maka jam-jam selama sesi tersebut otomatis tidak dapat dipilih (disable) untuk mencegah bentrok jadwal.
-                    </p>
                   </div>
                 ) : (
                   <p className="mt-5 text-sm text-ink/55">Pilih tanggal di kalender untuk melihat jam yang tersedia.</p>

@@ -4,6 +4,10 @@ import { signToken } from '../lib/jwt.js'
 import bcrypt from 'bcryptjs'
 import { sendBookingConfirmedEmail, sendBookingRejectedEmail } from './email.service.js'
 
+// Status booking baru untuk DP + Pelunasan flow
+export const BookingStatusDP = 'MENUNGGU_PELUNASAN' as const
+export const BookingStatusConfirmed = 'TERKONFIRMASI' as const
+
 export async function adminLogin(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase()
   let admin = await prisma.adminUser.findUnique({ where: { email: normalizedEmail } })
@@ -63,7 +67,7 @@ export async function listBookings(page = 1, limit = 20, status?: string) {
       include: {
         package: true,
         addons: { include: { addon: true } },
-        payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+        payments: { orderBy: { createdAt: 'asc' } },
       },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
@@ -89,56 +93,81 @@ export async function getBookingDetail(code: string) {
 
 export async function confirmPayment(paymentId: string, adminNote?: string, emitEvent?: (event: string, data: any) => void) {
   const db = prisma as any
-  const p = await db.payment.findUnique({ where: { id: paymentId } })
+  const p = await db.payment.findUnique({ where: { id: paymentId }, include: { booking: true } })
   if (!p) throw new AppError(404, 'NOT_FOUND', 'Pembayaran tidak ditemukan')
   if (p.status !== 'MENUNGGU_KONFIRMASI')
     throw new AppError(409, 'CONFLICT', 'Pembayaran tidak dalam status menunggu konfirmasi')
 
+  const isDP = p.type === 'DP'
+  const isPelunasan = p.type === 'PELUNASAN'
+
   const result = await prisma.$transaction(async (tx) => {
     const txdb = tx as any
+    
+    // Update payment status
     const paid = await txdb.payment.update({
       where: { id: paymentId },
       data: { status: 'PAID', paidAt: new Date(), adminNote },
     })
-    const booking = await tx.booking.update({
+    
+    // Update booking status berdasarkan type payment
+    let bookingStatus = 'TERKONFIRMASI'
+    if (isDP) {
+      bookingStatus = 'MENUNGGU_PELUNASAN'
+    } else if (isPelunasan) {
+      bookingStatus = 'TERKONFIRMASI'
+    }
+    
+    const booking = await txdb.booking.update({
       where: { id: p.bookingId },
-      data: { status: 'TERKONFIRMASI' },
+      data: { 
+        status: bookingStatus,
+        // Jika ini DP, update dpPaid dan dpPaidAt
+        ...(isDP ? { dpPaid: true, dpPaidAt: new Date() } : {}),
+      },
       include: {
         package: true,
         addons: { include: { addon: true } },
       },
     })
+    
     if (booking.voucherCode) {
-      await tx.voucher.update({
+      await txdb.voucher.update({
         where: { code: booking.voucherCode },
         data: { used: { increment: 1 } },
       })
     }
+    
     return { paid, booking }
   })
 
-  // Kirim email konfirmasi ke customer secara asynchronous (tanpa memblokir response jika SMTP lambat)
-  sendBookingConfirmedEmail({
-    code: result.booking.code,
-    customerName: result.booking.customerName,
-    email: result.booking.email,
-    whatsapp: result.booking.whatsapp,
-    eventDate: result.booking.eventDate,
-    startTime: result.booking.startTime,
-    endTime: result.booking.endTime,
-    location: result.booking.location,
-    eventName: result.booking.eventName,
-    eventType: result.booking.eventType,
-    total: result.booking.total,
-    package: result.booking.package,
-    addons: result.booking.addons as any,
-    adminNote,
-  }).catch((err) => console.error('Gagal mengirim email konfirmasi booking:', err))
+  // Kirim email konfirmasi ke customer secara asynchronous
+  // Untuk DP, kirim email khusus; untuk pelunasan, kirim email konfirmasi lengkap
+  if (isPelunasan) {
+    sendBookingConfirmedEmail({
+      code: result.booking.code,
+      customerName: result.booking.customerName,
+      email: result.booking.email,
+      whatsapp: result.booking.whatsapp,
+      eventDate: result.booking.eventDate,
+      startTime: result.booking.startTime,
+      endTime: result.booking.endTime,
+      location: result.booking.location,
+      eventName: result.booking.eventName,
+      eventType: result.booking.eventType,
+      total: result.booking.total,
+      package: result.booking.package,
+      addons: result.booking.addons as any,
+      adminNote,
+    }).catch((err) => console.error('Gagal mengirim email konfirmasi booking:', err))
+  }
 
   if (emitEvent) {
     emitEvent('payment:confirmed', {
       bookingCode: result.booking.code,
       customerName: result.booking.customerName,
+      isDP,
+      isPelunasan,
     })
   }
 

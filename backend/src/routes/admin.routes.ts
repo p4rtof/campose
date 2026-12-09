@@ -54,6 +54,12 @@ adminRoutes.post('/bookings/manual', wrap(async (req, res) => {
   const year = new Date().getFullYear()
   const count = await prisma.booking.count({ where: { code: { startsWith: `CMP-${year}-` } } })
   const code = `CMP-${year}-${String(count + 1).padStart(4, '0')}`
+  
+  const currentAdmin = (req as any).admin
+  const isAdminOwner = currentAdmin?.role === 'OWNER'
+
+  const dpAmount = pkg.price * 0.5
+  const pelunasanAmount = pkg.price - dpAmount
 
   const booking = await prisma.booking.create({
     data: {
@@ -71,20 +77,32 @@ adminRoutes.post('/bookings/manual', wrap(async (req, res) => {
       whatsapp: whatsapp || '-',
       subtotal: pkg.price,
       total: pkg.price,
+      dpAmount,
+      dpDeadline: new Date(Date.now() + 15 * 60 * 1000),
       paymentDeadline: new Date(Date.now() + 24 * 3600_000),
       status: 'MENUNGGU_PEMBAYARAN',
     },
     include: { package: true, payments: true },
   })
 
-  // Buat default payment record
-  const db = prisma as any
-  await db.payment.create({
+  await prisma.payment.create({
     data: {
       bookingId: booking.id,
+      type: 'DP',
       method: 'TRANSFER_MANUAL',
-      amount: booking.total,
-      expiresAt: booking.paymentDeadline,
+      amount: dpAmount,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      status: 'PENDING',
+    },
+  })
+
+  await prisma.payment.create({
+    data: {
+      bookingId: booking.id,
+      type: 'PELUNASAN',
+      method: 'TRANSFER_MANUAL',
+      amount: pelunasanAmount,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       status: 'PENDING',
     },
   })
@@ -193,6 +211,53 @@ adminRoutes.get('/payments/pending', wrap(async (_req, res) => {
     orderBy: { createdAt: 'desc' },
   })
   res.json(ok(payments))
+}))
+
+// Kirim link pembayaran via email (untuk Pelunasan)
+adminRoutes.post('/bookings/:code/send-payment-link', wrap(async (req, res) => {
+  const { code } = req.params
+  const booking = await prisma.booking.findUnique({
+    where: { code },
+    include: { package: true, payments: true },
+  })
+  if (!booking) throw new AppError(404, 'NOT_FOUND', 'Booking tidak ditemukan')
+  
+  // Cek apakah DP sudah PAID
+  const dpPayment = booking.payments.find(p => p.type === 'DP')
+  if (!dpPayment || dpPayment.status !== 'PAID') {
+    throw new AppError(400, 'DP_NOT_PAID', 'DP belum dikonfirmasi. Konfirmasi DP terlebih dahulu sebelum kirim link pelunasan.')
+  }
+  
+  const pelunasanPayment = booking.payments.find(p => p.type === 'PELUNASAN')
+  if (!pelunasanPayment) {
+    throw new AppError(404, 'NOT_FOUND', 'Payment Pelunasan tidak ditemukan')
+  }
+  
+  // Send email dengan payment link
+  const { sendPaymentLinkEmail } = await import('../services/email.service.js')
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173'
+  const token = booking.code // simplified token = booking code
+  const paymentLink = `${frontendUrl}/booking/payment?code=${code}&token=${token}`
+  
+  await sendPaymentLinkEmail({
+    to: booking.email,
+    customerName: booking.customerName,
+    bookingCode: code,
+    paymentType: 'PELUNASAN',
+    amount: pelunasanPayment.amount,
+    paymentLink,
+  })
+  
+  // Update payment record dengan timestamp kapan link dikirim
+  await prisma.payment.update({
+    where: { id: pelunasanPayment.id },
+    data: { 
+      // Gunakan field adminNote sementara untuk track link send history
+      adminNote: `Link dikirim pada ${new Date().toLocaleString('id-ID')}${pelunasanPayment.adminNote ? ` | ${pelunasanPayment.adminNote}` : ''}`,
+    },
+  })
+  
+  res.json(ok({ message: 'Link pembayaran berhasil dikirim ke email customer', paymentLink }))
 }))
 
 // List semua payment

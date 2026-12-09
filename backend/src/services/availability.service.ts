@@ -3,6 +3,43 @@ import { START_HOURS, dayRange, hourOf, toTime } from '../lib/time.js'
 
 type Busy = { start: number; end: number }
 
+// Cek apakah slot [start, start + hours] bebas dari bentrok dengan interval busy
+export const isFree = (start: number, hours: number, busy: Busy[]) =>
+  !busy.some((b) => start < b.end && b.start < start + hours)
+
+export async function getActiveBookingsCount(
+  date: string,
+  hours: number,
+  db: Pick<typeof prisma, 'booking'> = prisma,
+): Promise<number> {
+  const targetDate = dayRange(date)
+  
+  const active = await db.booking.findMany({
+    where: {
+      eventDate: targetDate,
+      status: {
+        in: ['MENUNGGU_PELUNASAN', 'TERKONFIRMASI', 'SELESAI']
+      }
+    },
+    include: { package: true }
+  })
+  
+  let overlapCount = 0
+  for (const b of active) {
+    const start = hourOf(b.startTime)
+    const dur = b.package?.hours || 2
+    const end = start + dur
+    
+    const reqStart = 10
+    if (isFree(reqStart, hours, [{ start, end }])) {
+    } else {
+      overlapCount++
+    }
+  }
+  
+  return overlapCount
+}
+
 // Slot terisi = booking yang sudah terkonfirmasi (sudah bayar)
 // MENUNGGU_PEMBAYARAN tidak mengunci slot, sehingga customer lain bisa booking jika pembayaran belum masuk
 export async function busyRanges(date: string, db: Pick<typeof prisma, 'booking'> = prisma): Promise<Busy[]> {
@@ -10,7 +47,7 @@ export async function busyRanges(date: string, db: Pick<typeof prisma, 'booking'
   const rows = await db.booking.findMany({
     where: {
       eventDate: targetDate,
-      status: { in: ['TERKONFIRMASI', 'SELESAI'] },
+      status: { in: ['MENUNGGU_PELUNASAN', 'TERKONFIRMASI', 'SELESAI'] },
     },
     include: { package: true },
   })
@@ -21,9 +58,14 @@ export async function busyRanges(date: string, db: Pick<typeof prisma, 'booking'
   })
 }
 
-// Cek apakah slot [start, start + hours] bebas dari bentrok dengan interval busy
-export const isFree = (start: number, hours: number, busy: Busy[]) =>
-  !busy.some((b) => start < b.end && b.start < start + hours)
+export async function getAvailableUnits(
+  date: string,
+  hours: number,
+  db: Pick<typeof prisma, 'booking'> = prisma,
+): Promise<number> {
+  const active = await getActiveBookingsCount(date, hours, db)
+  return Math.max(0, 2 - active)
+}
 
 export async function freeSlots(
   date: string,
@@ -32,6 +74,10 @@ export async function freeSlots(
 ) {
   const override = await db.availability.findUnique({ where: { date: dayRange(date) } })
   const busy = await busyRanges(date, db)
+  
+  // Dynamic unit calculation
+  const availableUnits = await getAvailableUnits(date, hours, db)
+  const unitsAvailable = availableUnits > 0
 
   const now = new Date()
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -66,10 +112,21 @@ export async function freeSlots(
     // 5. Cek apakah ada tabrakan dengan booking yang sudah ada
     // Contoh: jika jam 10.00 ada booking 2 jam (10-12), maka slot 10.00 dan 11.00 auto disabled!
     const free = isFree(h, hours, busy)
+    
+    // Check unit availability
+    if (!unitsAvailable && free) {
+      return {
+        start: timeStr,
+        available: false,
+        reason: 'Kapasitas penuh - Cek ketersediaan operator via WhatsApp',
+      }
+    }
+    
     return {
       start: timeStr,
-      available: free,
+      available: free && unitsAvailable,
       reason: free ? undefined : 'Sudah dibooking',
+      availableUnits,
     }
   })
 }
@@ -86,7 +143,7 @@ export async function monthStatus(month: string) {
      prisma.booking.findMany({
        where: {
          eventDate: { gte: first, lte: last },
-         status: { in: ['TERKONFIRMASI', 'SELESAI'] },
+         status: { in: ['MENUNGGU_PELUNASAN', 'TERKONFIRMASI', 'SELESAI'] },
        },
        include: { package: true },
      }),
@@ -95,6 +152,8 @@ export async function monthStatus(month: string) {
 
   const now = new Date()
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  
+  const totalAvailable = await getAvailableUnits(todayStr, 2)
 
   return Array.from({ length: days }, (_, i) => {
     const d = i + 1
@@ -120,6 +179,6 @@ export async function monthStatus(month: string) {
     const freeCount = START_HOURS.filter((h) => isFree(h, MIN_HOURS, busy)).length
     const status = freeCount === 0 ? 'PENUH' : busy.length > 0 ? 'DIBOOKING' : 'TERSEDIA'
 
-    return { date, status, busyRanges: busy }
+    return { date, status, busyRanges: busy, availableUnits: 2 - busy.length }
   })
 }

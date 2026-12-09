@@ -15,7 +15,8 @@ datasource db {
 
 enum BookingStatus {
   MENUNGGU_PEMBAYARAN // booking dibuat, DP belum masuk
-  TERKONFIRMASI       // DP lunas
+  MENUNGGU_PELUNASAN  // DP 50% sudah ACC admin, menunggu pelunasan
+  TERKONFIRMASI       // Pelunasan sudah ACC admin
   SELESAI
   DIBATALKAN
 }
@@ -27,6 +28,11 @@ enum PaymentMethod {
   VA_BRI
   VA_MANDIRI
   TRANSFER_MANUAL
+}
+
+enum PaymentType {
+  DP        // Pembayaran uang muka 50%
+  PELUNASAN // Pembayaran pelunasan
 }
 
 enum PaymentStatus {
@@ -134,6 +140,12 @@ model Booking {
   total        Int                          // dihitung backend, JANGAN percaya angka dari frontend
   paymentDeadline DateTime                  // slot ditahan sampai waktu ini
 
+  // DP fields
+  dpAmount     Int       @default(0) // 50% dari total (paket + add-ons)
+  dpPaid       Boolean   @default(false)
+  dpPaidAt     DateTime?
+  dpDeadline   DateTime @default(now())   // 15 menit setelah booking dibuat
+
   addons       BookingAddon[]
   payments     Payment[]
   createdAt    DateTime      @default(now())
@@ -157,6 +169,7 @@ model Payment {
   id             String        @id @default(cuid())
   bookingId      String
   method         PaymentMethod
+  type           PaymentType  @default(DP)  // DP atau PELUNASAN
   amount         Int
   status         PaymentStatus @default(PENDING)
   providerRef    String?                       // ID dari payment gateway (jika ada)
@@ -171,10 +184,12 @@ model Payment {
 
 // Override manual oleh admin (hari libur, penuh, event offline).
 // Status "DIBOOKING" idealnya dihitung dari tabel Booking.
+// availableUnits default 2 (max photobooth units)
 model Availability {
-  date   DateTime   @id @db.Date
-  status DateStatus
-  note   String?
+  date            DateTime   @id @db.Date
+  status         DateStatus
+  availableUnits Int        @default(2)  // Jumlah unit photobooth tersedia
+  note           String?
 }
 
 // ───────────── CHATBOT, INQUIRY, KEMITRAAN ─────────────

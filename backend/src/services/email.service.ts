@@ -119,6 +119,7 @@ export interface BookingCreatedEmailData {
     price: number
   }
   total: number
+  dpAmount: number
   paymentDeadline: Date
 }
 
@@ -182,20 +183,21 @@ export async function sendBookingCreatedEmail(data: BookingCreatedEmailData) {
         Booking kamu dengan kode <b>${data.code}</b> telah berhasil dibuat dan menunggu pembayaran.
       </p>
 
-      <div class="alert-box">
-        ⏰ <b>Batas waktu pembayaran: ${formattedDeadline}</b><br/>
-        Pastikan pembayaran dilakukan sebelum batas waktu agar slot booking tidak hangus.
-      </div>
+       <div class="alert-box">
+         ⏰ <b>Batas waktu pembayaran DP: ${formattedDeadline}</b><br/>
+         Pastikan pembayaran dilakukan sebelum batas waktu agar slot booking tidak hangus.
+       </div>
 
-      <div class="card">
-        <div class="card-title">📋 Rincian Pesanan</div>
-        <div class="row"><span class="label">Kode Booking : </span><span class="value"> ${data.code}</span></div>
-        <div class="row"><span class="label">Paket Photobooth : </span><span class="value"> ${data.package.name} (${data.package.hours} Jam)</span></div>
-        <div class="row"><span class="label">Tanggal Acara : </span><span class="value"> ${formattedDate}</span></div>
-        <div class="row"><span class="label">Waktu Layanan : </span><span class="value"> ${data.startTime} - ${data.endTime} WIB</span></div>
-        <div class="row"><span class="label">Lokasi / Venue : </span><span class="value"> ${data.location}</span></div>
-        <div class="row total-row"><span class="label">Total Pembayaran : </span><span class="value"> ${formattedTotal}</span></div>
-      </div>
+       <div class="card">
+         <div class="card-title">📋 Rincian Pembayaran</div>
+         <div class="row"><span class="label">Kode Booking : </span><span class="value"> ${data.code}</span></div>
+         <div class="row"><span class="label">Paket Photobooth : </span><span class="value"> ${data.package.name} (${data.package.hours} Jam)</span></div>
+         <div class="row"><span class="label">Harga Paket : </span><span class="value"> ${formatRupiah(data.package.price)}</span></div>
+         <div class="row"><span class="label">Add-ons : </span><span class="value"> -</span></div>
+         <div class="row"><span class="label">DP 50% (Paket) : </span><span class="value"> ${formatRupiah(data.dpAmount)}</span></div>
+         <div class="row"><span class="label">Sisa Pelunasan : </span><span class="value"> ${formatRupiah(data.total - data.dpAmount)}</span></div>
+         <div class="row total-row"><span class="label">Total Pembayaran : </span><span class="value"> ${formattedTotal}</span></div>
+       </div>
 
       <p style="font-size: 14px; color: #475569; line-height: 1.6;">
         Silakan lakukan pembayaran sesuai total di atas, lalu upload bukti transfer melalui halaman pembayaran di bawah:
@@ -755,4 +757,115 @@ export const sendInvoiceEmail = async (email: string, nama: string, orderId: str
            <p>Pembayaran untuk booking Photobooth <b>#${orderId}</b> sudah LUNAS.</p>
            <p>Terima kasih sudah memilih Campose. Sampai jumpa di acaramu!</p>`,
   })
+}
+
+export async function sendPaymentLinkEmail(data: {
+  to: string
+  customerName: string
+  bookingCode: string
+  paymentType: 'DP' | 'PELUNASAN'
+  amount: number
+  paymentLink: string
+}) {
+  const { to, customerName, bookingCode, paymentType, amount, paymentLink } = data
+  const formattedAmount = `Rp${amount.toLocaleString('id-ID')}`
+  const isPelunasan = paymentType === 'PELUNASAN'
+  
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lanjutkan Pembayaran ${isPelunasan ? 'Pelunasan' : 'DP'} - Campose</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f1f5f9; margin: 0; padding: 20px; }
+    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1a76d2, #0d5ca8); padding: 32px 24px; text-align: center; color: #ffffff; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+    .header p { margin: 8px 0 0; font-size: 13px; opacity: 0.9; }
+    .badge { display: inline-block; background-color: ${isPelunasan ? '#f59e0b' : '#10b981'}; color: #fff; padding: 6px 16px; border-radius: 9999px; font-size: 12px; font-weight: 700; margin-top: 14px; letter-spacing: 0.5px; }
+    .body { padding: 32px 24px; }
+    .intro { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 24px; }
+    .card { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .card-title { font-size: 14px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 14px; }
+    .row { display: flex; justify-content: space-between; margin-bottom: 9px; font-size: 13px; gap: 12px; }
+    .row .label { color: #64748b; font-weight: 500; }
+    .row .value { color: #0f172a; font-weight: 600; text-align: right; }
+    .amount-box { text-align: center; background: linear-gradient(135deg, #1a76d2, #0d5ca8); color: #fff; padding: 24px; border-radius: 12px; margin: 20px 0; }
+    .amount-box .label { font-size: 12px; opacity: 0.9; margin-bottom: 8px; }
+    .amount-box .value { font-size: 32px; font-weight: 800; }
+    .cta { text-align: center; margin: 24px 0 8px; }
+    .btn { display: inline-block; background-color: #1a76d2; color: #ffffff !important; text-decoration: none; padding: 13px 28px; border-radius: 8px; font-weight: 700; font-size: 14px; }
+    .footer { background-color: #f1f5f9; padding: 20px 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>CAMPOSE PHOTOBOOTH</h1>
+      <p>${isPelunasan ? 'Lanjutkan Pembayaran Sisa Pelunasan' : 'Pembayaran DP 50%'}</p>
+      <div class="badge">${isPelunasan ? 'SISA PELUNASAN' : 'DP 50%'}</div>
+    </div>
+    <div class="body">
+      <p class="intro">
+        Halo <b>${customerName}</b>,<br/><br/>
+        ${isPelunasan 
+          ? `DP sebesar sudah dikonfirmasi. Sekarang silakan lanjutkan pembayaran <b>Sisa Pelunasan</b> untuk booking <b>${bookingCode}</b>.`
+          : `Silakan lakukan pembayaran <b>DP 50%</b> untuk booking <b>${bookingCode}</b>.`
+        }
+      </p>
+
+      <div class="card">
+        <div class="card-title">📋 Detail Booking</div>
+        <div class="row"><span class="label">Kode Booking</span><span class="value">${bookingCode}</span></div>
+        <div class="row"><span class="label">Tipe Pembayaran</span><span class="value">${isPelunasan ? 'Sisa Pelunasan' : 'DP 50%'}</span></div>
+      </div>
+
+      <div class="amount-box">
+        <div class="label">Nominal yang harus dibayar</div>
+        <div class="value">${formattedAmount}</div>
+      </div>
+
+      <p class="intro">
+        <b>Cara Pembayaran:</b><br/>
+        1. Klik tombol di bawah untuk masuk ke halaman pembayaran<br/>
+        2. Scan QRIS yang tersedia<br/>
+        3. Transfer sesuai nominal di atas<br/>
+        4. Upload screenshot/foto bukti pembayaran<br/>
+      </p>
+
+      <div class="cta">
+        <a href="${paymentLink}" class="btn">💳 Bayar Sekarang</a>
+      </div>
+
+      <p style="font-size: 12px; color: #64748b; text-align: center; margin-top: 16px;">
+        Link pembayaran valid selama 7 hari. Jika ada pertanyaan, hubungi admin via WhatsApp.
+      </p>
+    </div>
+    <div class="footer">
+      <p><b>Campose Photobooth</b><br/>Email otomatis — jangan balas langsung.</p>
+    </div>
+  </div>
+</body>
+</html>
+  `
+
+  const subject = isPelunasan
+    ? `[Campose] Lanjutkan Pembayaran Sisa Pelunasan - ${bookingCode}`
+    : `[Campose] Pembayaran DP 50% - ${bookingCode}`
+
+  try {
+    const info = await transporter.sendMail({
+      from: DEFAULT_FROM,
+      to,
+      subject,
+      html,
+    })
+    console.log(`✉️  Email payment link terkirim ke ${to} (${bookingCode}). MessageId:`, info.messageId || 'local-json')
+    return { success: true, info }
+  } catch (err) {
+    console.error(`❌ Gagal mengirim email payment link ke ${to}:`, err)
+    return { success: false, error: err }
+  }
 }

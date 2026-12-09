@@ -7,34 +7,37 @@ import { useCountdown } from '@/features/booking/booking-state'
 import { fmt, dateLabel, endTime } from '@/lib/format'
 import { Link } from '@/lib/router'
 
-const BANKS = [
-  { name: 'BCA', no: '1234567890', color: '#0060AF', holder: 'PT Campose Indonesia' },
-  { name: 'BNI', no: '9876543210', color: '#F15A22', holder: 'PT Campose Indonesia' },
-  { name: 'Mandiri', no: '1122334455', color: '#003D79', holder: 'PT Campose Indonesia' },
-]
-
 type PaymentStatus = 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'PAID' | 'DITOLAK' | null
+type PaymentType = 'DP' | 'PELUNASAN'
 
 export function PaymentPage() {
-  const cd = useCountdown(23 * 3600 + 59 * 60)
   const [toast, setToast] = useState('')
-  const [tab, setTab] = useState<'qris' | 'transfer'>('transfer')
-  const [paymentId, setPaymentId] = useState<string | null>(null)
-  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(null)
-  const [adminNote, setAdminNote] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [booking, setBooking] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-
+  const [payments, setPayments] = useState<any[]>([])
+  
   const queryParams = new URLSearchParams(window.location.search)
   const invoiceCode = queryParams.get('code') || 'CMP-0001'
   const urlToken = queryParams.get('token') || ''
   const token = urlToken || sessionStorage.getItem(`campose-bk-token-${invoiceCode}`) || ''
   const qs = token ? `?token=${encodeURIComponent(token)}` : ''
-  const BASE_URL = import.meta.env.VITE_API_URL ;
+  const BASE_URL = import.meta.env.VITE_API_URL
+
+  const dpPayment = payments.find(p => p.type === 'DP')
+  const pelunasanPayment = payments.find(p => p.type === 'PELUNASAN')
+  
+  const activePayment = dpPayment?.status !== 'PAID' ? dpPayment : pelunasanPayment
+  const activeType = activePayment?.type as PaymentType || 'DP'
+  const isDP = activeType === 'DP'
+  
+  const deadlineSeconds = isDP && booking?.dpDeadline
+    ? Math.max(0, Math.floor((new Date(booking.dpDeadline).getTime() - Date.now()) / 1000))
+    : 24 * 3600 - 60
+  const cd = useCountdown(deadlineSeconds)
 
   useEffect(() => {
     if (urlToken) {
@@ -42,35 +45,23 @@ export function PaymentPage() {
     }
     const init = async () => {
       try {
-        const statusRes = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payment-status${qs}`)
-        if (statusRes.status === 403 || statusRes.status === 404) {
+        const bookingRes = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}${qs}`)
+        if (bookingRes.status === 403 || bookingRes.status === 404) {
           setLoading(false)
           return
         }
-        const statusData = await statusRes.json()
-        if (statusRes.ok && statusData.data) {
-          setPaymentStatus(statusData.data.paymentStatus)
-          setPaymentId(statusData.data.paymentId)
-          setAdminNote(statusData.data.adminNote)
-          setBooking(statusData.data.booking)
-          if (statusData.data.paymentStatus) {
-            setLoading(false)
-            return
-          }
+        const bookingData = await bookingRes.json()
+        if (bookingRes.ok && bookingData.data) {
+          setBooking(bookingData.data)
         }
 
-        const res = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payments${qs}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ method: 'TRANSFER_MANUAL' }),
-        })
-        const data = await res.json()
-        if (res.ok && data.data?.id) {
-          setPaymentId(data.data.id)
-          setPaymentStatus(data.data.status)
+        const paymentsRes = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payments/list${qs}`)
+        if (paymentsRes.ok) {
+          const paymentsData = await paymentsRes.json()
+          setPayments(paymentsData.data || [])
         }
       } catch (e) {
-        console.error('Init payment error:', e)
+        console.error('Init error:', e)
       } finally {
         setLoading(false)
       }
@@ -83,13 +74,10 @@ export function PaymentPage() {
     if (!hasBooking) return
     const poll = async () => {
       try {
-        const res = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payment-status${qs}`)
-        if (res.status === 403) return
-        const data = await res.json()
-        if (res.ok && data.data) {
-          setPaymentStatus(data.data.paymentStatus)
-          setAdminNote(data.data.adminNote)
-          setBooking(data.data.booking)
+        const res = await fetch(`${BASE_URL}/api/v1/bookings/${invoiceCode}/payments/list${qs}`)
+        if (res.ok) {
+          const data = await res.json()
+          setPayments(data.data || [])
         }
       } catch (e) { }
     }
@@ -99,14 +87,14 @@ export function PaymentPage() {
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (paymentStatus === 'MENUNGGU_KONFIRMASI') {
+      if (activePayment?.status === 'MENUNGGU_KONFIRMASI') {
         e.preventDefault()
         e.returnValue = ''
       }
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [paymentStatus])
+  }, [activePayment?.status])
 
   useEffect(() => {
     if (toast) {
@@ -128,21 +116,23 @@ export function PaymentPage() {
   }
 
   const handleUpload = async () => {
-    if (!file || !paymentId) return
+    if (!file || !activePayment?.id) return
     setUploading(true)
     try {
       const form = new FormData()
       form.append('proof', file)
-      const res = await fetch(`${BASE_URL}/api/v1/payments/${paymentId}/upload-proof${qs}`, {
+      const res = await fetch(`${BASE_URL}/api/v1/payments/${activePayment.id}/upload-proof${qs}`, {
         method: 'POST',
         body: form,
       })
       const data = await res.json()
       if (res.ok) {
-        setPaymentStatus('MENUNGGU_KONFIRMASI')
         setToast('Bukti pembayaran berhasil diunggah! Menunggu konfirmasi admin.')
         setPreview(null)
         setFile(null)
+        setPayments(payments.map(p => 
+          p.id === activePayment.id ? { ...p, status: 'MENUNGGU_KONFIRMASI' } : p
+        ))
       } else {
         setToast(data.error?.message || 'Gagal mengunggah bukti.')
       }
@@ -174,9 +164,11 @@ export function PaymentPage() {
 
   const dateStr = dateLabel(new Date(booking.eventDate).getMonth() + 1, new Date(booking.eventDate).getDate())
   const rangeStr = `${booking.startTime} – ${booking.endTime} WIB`
+  
+  const dpAmount = dpPayment?.amount || booking.dpAmount
+  const pelunasanAmount = pelunasanPayment?.amount || (booking.total - dpAmount)
 
-  // Status: PAID = sukses
-  if (paymentStatus === 'PAID') {
+  if (booking.status === 'TERKONFIRMASI') {
     return (
       <section className="silk-light py-8 md:py-12 md:min-h-[900px]">
         <div className="max-w-[1280px] mx-auto px-5 md:px-8">
@@ -221,7 +213,7 @@ export function PaymentPage() {
     )
   }
 
-  if (paymentStatus === 'MENUNGGU_KONFIRMASI') {
+  if (activePayment?.status === 'MENUNGGU_KONFIRMASI') {
     return (
       <section className="silk-light py-8 md:py-12 md:min-h-[900px]">
         <div className="max-w-[1280px] mx-auto px-5 md:px-8">
@@ -234,13 +226,13 @@ export function PaymentPage() {
               Menunggu <span className="text-royal">Konfirmasi Admin</span>
             </h1>
             <p className="mt-3 text-ink/70 text-sm">
-              Bukti pembayaran kamu sudah kami terima dan sedang diverifikasi oleh tim kami.
+              Bukti pembayaran {isDP ? 'DP 50%' : 'pelunasan'} kamu sudah kami terima dan sedang diverifikasi oleh tim kami.
               Biasanya proses ini membutuhkan waktu <b>1×24 jam</b>.
             </p>
             <div className="mt-6 p-4 rounded-2xl bg-[#FFF4D6] text-[#9a6700] text-sm space-y-2">
               <div><b>Customer:</b> {booking.customerName}</div>
               <div><b>Email:</b> {booking.email}</div>
-              <div><b>Invoice:</b> #{invoiceCode} &nbsp;·&nbsp; <b>Total:</b> {fmt(booking.total)}</div>
+              <div><b>Invoice:</b> #{invoiceCode} &nbsp;·&nbsp; <b>Jumlah:</b> {fmt(activePayment.amount)}</div>
             </div>
             <p className="mt-6 text-xs text-ink/50">Halaman ini akan otomatis ter-update saat admin mengkonfirmasi.</p>
             <div className="mt-4 flex items-center justify-center gap-2">
@@ -256,8 +248,7 @@ export function PaymentPage() {
     )
   }
 
-  // Status: DITOLAK = perlu upload ulang
-  const isRejected = paymentStatus === 'DITOLAK'
+  const isRejected = activePayment?.status === 'DITOLAK'
 
   return (
     <section className="silk-light py-8 md:py-12 md:min-h-[900px]">
@@ -266,62 +257,66 @@ export function PaymentPage() {
 
         {isRejected && (
           <div className="mt-6 max-w-[1100px] mx-auto p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm">
-            <b>⚠️ Bukti pembayaran ditolak.</b>{adminNote ? ` Alasan: ${adminNote}` : ''} Silakan upload ulang bukti yang benar.
+            <b>⚠️ Bukti pembayaran ditolak.</b>{activePayment?.adminNote ? ` Alasan: ${activePayment.adminNote}` : ''} Silakan upload ulang bukti yang benar.
           </div>
         )}
 
         <div className="mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-[1fr_380px] gap-6 md:gap-8 items-start max-w-[1100px] mx-auto">
-          {/* Panel kiri: info rekening + upload */}
           <div className="space-y-5">
-            {/* Tab pilih metode */}
-            <div className="card p-5 md:p-8">
-              <h1 className="text-[28px] md:text-3xl font-extrabold uppercase">
-                Transfer & <span className="text-royal">Upload Bukti</span>
-              </h1>
-              <div className="mt-5 grid grid-cols-2 gap-3 p-1.5 rounded-full bg-[#eaf3fc]">
-                {([['transfer', 'Transfer Bank'], ['qris', 'QRIS']] as const).map(([k, l]) => (
-                  <button
-                    key={k}
-                    onClick={() => setTab(k)}
-                    className={`h-12 rounded-full font-semibold text-[13px] md:text-sm transition ${tab === k ? 'bg-brand text-white shadow' : 'text-ink/70'}`}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-
-              {tab === 'transfer' ? (
-                <div className="mt-6 space-y-3">
-                  <p className="text-sm text-ink/60 mb-4">Transfer ke salah satu rekening di bawah ini:</p>
-                  {BANKS.map(({ name, no, color, holder }) => (
-                    <div key={name} className="flex flex-wrap items-center gap-3 md:gap-4 rounded-2xl border border-[#d6e4f5] p-4 hover:border-brand transition">
-                      <span className="w-16 h-12 rounded-xl grid place-items-center text-white font-extrabold text-sm" style={{ background: color }}>{name}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs text-ink/55">Rekening {name} a.n. {holder}</div>
-                        <div className="text-lg md:text-xl font-bold tracking-wider tabular-nums">{no}</div>
-                      </div>
-                      <button onClick={() => copy(no, `rek. ${name}`)} className="btn btn-outline !h-12 md:!h-10 !px-4 !text-sm">
-                        <Icon n="copy" s={16} /> Salin
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-6 text-center">
-                  <p className="text-sm text-ink/60 mb-4">Scan QRIS berikut lalu upload screenshot/bukti pembayaran:</p>
-                  <div className="inline-flex p-4 rounded-3xl border-2 border-[#d6e4f5] relative">
-                    <Aperture size={120} />
-                    <span className="text-xs text-ink/50 mt-2 block">QRIS Campose</span>
+            {isDP && dpPayment?.status === 'PENDING' && (
+              <div className="card p-5 md:p-6 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-lg md:text-xl font-bold text-amber-900 flex items-center gap-2">
+                      <Icon n="clock" s={24} />
+                      Waktu Pembayaran DP Tersisa
+                    </h3>
+                    <p className="text-sm text-amber-800 mt-1">Booking akan otomatis dibatalkan jika DP tidak masuk dalam 15 menit</p>
+                  </div>
+                  <div className="text-center bg-white px-4 py-3 rounded-xl border-2 border-amber-400 shadow-sm">
+                    <p className="text-3xl md:text-4xl font-extrabold text-amber-900 tabular-nums font-mono">{cd.m}:{cd.s}</p>
+                    <p className="text-xs text-amber-700 mt-1 font-semibold">menit</p>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
+            
+            <div className="card p-5 md:p-8">
+              <h1 className="text-[28px] md:text-3xl font-extrabold uppercase">
+                Pembayaran <span className="text-royal">{isDP ? 'DP 50%' : 'Pelunasan'}</span>
+              </h1>
+              
+              <div className="mt-6 space-y-4 text-center">
+                <p className="text-sm text-ink/60">Scan QRIS berikut lalu upload screenshot/bukti pembayaran:</p>
+                <div className="inline-flex p-4 rounded-3xl border-2 border-[#d6e4f5] relative">
+                  <Aperture size={120} />
+                  <span className="text-xs text-ink/50 mt-2 block">QRIS Campose</span>
+                </div>
+                
+                <div className="mt-5 p-4 rounded-2xl bg-blue-50 border-2 border-blue-300 text-center">
+                  <p className="text-xs text-ink/60 mb-2">Nominal yang harus ditransfer sekarang:</p>
+                  <div className="flex items-center justify-center gap-3">
+                    <p className="text-2xl md:text-3xl font-extrabold text-brand">{fmt(activePayment?.amount || (isDP ? dpAmount : pelunasanAmount))}</p>
+                    <button 
+                      onClick={() => {
+                        const amount = activePayment?.amount || (isDP ? dpAmount : pelunasanAmount)
+                        navigator.clipboard?.writeText(amount.toString())
+                        setToast('Nominal disalin ke clipboard!')
+                      }}
+                      className="btn btn-outline !h-10 !px-3 !text-xs"
+                    >
+                      <Icon n="copy" s={14} /> Salin
+                    </button>
+                  </div>
+                  <p className="text-xs text-ink/60 mt-2">{isDP ? '(DP 50%)' : '(Sisa Pelunasan)'}</p>
+                </div>
+              </div>
             </div>
 
-            {/* Upload bukti */}
             <div className="card p-5 md:p-8">
               <h2 className="text-xl font-extrabold uppercase">Upload <span className="text-royal">Bukti Pembayaran</span></h2>
               <p className="mt-2 text-sm text-ink/60">
-                Setelah transfer, upload screenshot/foto bukti pembayaran kamu (max 5MB, format JPG/PNG).
+                Setelah transfer {fmt(activePayment?.amount || (isDP ? dpAmount : pelunasanAmount))}, upload screenshot/foto bukti pembayaran kamu (max 5MB, format JPG/PNG).
               </p>
               <div
                 className="mt-5 border-2 border-dashed border-[#b8cbe3] rounded-2xl p-6 text-center cursor-pointer hover:border-brand transition"
@@ -345,40 +340,64 @@ export function PaymentPage() {
 
               <button
                 onClick={handleUpload}
-                disabled={!file || uploading || !paymentId}
+                disabled={!file || uploading || !activePayment?.id}
                 className="btn btn-primary w-full mt-5 !h-14 font-bold text-base justify-center items-center"
               >
                 {uploading ? 'Mengunggah...' : 'Kirim Bukti Pembayaran'}
               </button>
-              {!paymentId && <p className="text-xs text-ink/50 text-center mt-2">Menghubungkan ke server...</p>}
+              {!activePayment?.id && <p className="text-xs text-ink/50 text-center mt-2">Menghubungkan ke server...</p>}
             </div>
           </div>
 
-           {/* Sidebar kanan */}
-           <aside className="card p-5 md:p-7 md:sticky md:top-28">
-             <span className="inline-flex items-center gap-2 bg-[#FFF4D6] text-[#9a6700] text-sm font-semibold px-4 py-2 rounded-full">
-               <i className="w-2 h-2 rounded-full bg-[#f5a524] animate-pulse" />Menunggu Pembayaran
-             </span>
-             <dl className="mt-6 space-y-3 text-sm">
-               <div className="flex justify-between"><dt className="text-ink/55">Nama</dt><dd className="font-semibold text-right">{booking.customerName}</dd></div>
-               <div className="flex justify-between"><dt className="text-ink/55">Email</dt><dd className="font-semibold text-right break-all text-xs">{booking.email}</dd></div>
-               <div className="flex justify-between"><dt className="text-ink/55">Invoice</dt><dd className="font-semibold">#{invoiceCode}</dd></div>
-               <div className="flex justify-between"><dt className="text-ink/55">Paket</dt><dd className="font-semibold">Photobooth {booking.package.name}</dd></div>
-               <div className="flex justify-between"><dt className="text-ink/55">Jadwal</dt><dd className="font-semibold text-right text-xs">{dateStr}<br />{rangeStr}</dd></div>
-             </dl>
-             <div className="my-5 border-t-2 border-dashed border-[#d6e4f5]" />
-             <dl className="space-y-2 text-sm">
-               <div className="flex justify-between"><dt className="text-ink/55">Lokasi</dt><dd className="font-semibold text-right text-xs">{booking.location}</dd></div>
-             </dl>
-             <div className="mt-5 pt-4 border-t-2 border-dashed border-[#d6e4f5] flex justify-between items-end">
-               <span className="font-extrabold uppercase tracking-wider text-sm">Total Harga</span>
-               <span className="text-2xl font-extrabold text-royal">{fmt(booking.total)}</span>
-             </div>
-             <div className="mt-6 p-4 rounded-xl bg-[#f6faff] text-xs text-ink/60 space-y-1">
-               <p>⏱ Batas waktu pembayaran:</p>
-               <p className="text-2xl font-extrabold text-ink tabular-nums">{cd.h}:{cd.m}:{cd.s}</p>
-             </div>
-           </aside>
+          <aside className="card p-5 md:p-7 md:sticky md:top-28">
+            <span className="inline-flex items-center gap-2 bg-[#FFF4D6] text-[#9a6700] text-sm font-semibold px-4 py-2 rounded-full">
+              <i className="w-2 h-2 rounded-full bg-[#f5a524] animate-pulse" />{isDP ? 'Menunggu DP' : 'Menunggu Pelunasan'}
+            </span>
+            <dl className="mt-6 space-y-3 text-sm">
+              <div className="flex justify-between"><dt className="text-ink/55">Nama</dt><dd className="font-semibold text-right">{booking.customerName}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">Email</dt><dd className="font-semibold text-right break-all text-xs">{booking.email}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">Invoice</dt><dd className="font-semibold">#{invoiceCode}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">Paket</dt><dd className="font-semibold">Photobooth {booking.package.name}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">Jadwal</dt><dd className="font-semibold text-right text-xs">{dateStr}<br />{rangeStr}</dd></div>
+            </dl>
+            <div className="my-5 border-t-2 border-dashed border-[#d6e4f5]" />
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-ink/55">Total Harga</dt>
+                <dd className="font-semibold">{fmt(booking.total)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-ink/55">DP 50%</dt>
+                <dd className="font-semibold">{fmt(dpAmount)}</dd>
+              </div>
+              <div className="flex justify-between items-start">
+                <dt className="text-ink/55">Sisa Pelunasan</dt>
+                <dd className="font-semibold text-right">
+                  <div>{fmt(pelunasanAmount)}</div>
+                  <div className="text-xs text-ink/50 font-normal mt-0.5">(Dibayar setelah DP dikonfirmasi admin)</div>
+                </dd>
+              </div>
+            </dl>
+            <div className="mt-5 pt-5 border-t-2 border-[#d6e4f5]">
+              <div className="text-center">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink/60 mb-2">BAYAR SEKARANG</p>
+                <p className="text-3xl md:text-4xl font-extrabold text-royal">{fmt(activePayment?.amount || (isDP ? dpAmount : pelunasanAmount))}</p>
+                <p className="text-sm text-ink/60 mt-1">{isDP ? 'DP 50%' : 'Sisa Pelunasan'}</p>
+              </div>
+            </div>
+            {isDP && dpPayment?.status === 'PENDING' && (
+              <div className="mt-6 p-4 rounded-xl bg-[#f6faff] text-xs text-ink/60 space-y-1">
+                <p>⏱ Batas waktu pembayaran DP:</p>
+                <p className="text-2xl font-extrabold text-ink tabular-nums">{cd.h}:{cd.m}:{cd.s}</p>
+              </div>
+            )}
+            {dpPayment?.status === 'PAID' && (
+              <div className="mt-6 p-4 rounded-xl bg-green-50 border border-green-200 text-green-700 text-xs space-y-1">
+                <p className="font-semibold">✓ DP Sudah Dikonfirmasi</p>
+                <p>Silakan lanjut ke pembayaran Sisa Pelunasan.</p>
+              </div>
+            )}
+          </aside>
         </div>
       </div>
       {toast && <div className="pop fixed top-24 left-1/2 -translate-x-1/2 bg-brand text-white px-6 py-3 rounded-full text-sm shadow-xl z-50 text-center w-max max-w-[90vw]">{toast}</div>}

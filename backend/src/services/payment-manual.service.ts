@@ -1,37 +1,61 @@
 import { prisma } from '../lib/prisma.js'
 import { AppError } from '../lib/errors.js'
 import { sendAdminPaymentNotificationEmail } from './email.service.js'
+import { sendBookingCreatedEmail } from './email.service.js'
 
 type Method = 'QRIS' | 'VA_BCA' | 'VA_BNI' | 'VA_BRI' | 'VA_MANDIRI' | 'TRANSFER_MANUAL'
 
+// Buat 2 payment records: DP (50%) dan Pelunasan (50%)
 export async function createOrGetPayment(code: string, method: Method) {
-  const db = prisma as any
-  const b = await prisma.booking.findUnique({ where: { code } })
+  const b = await prisma.booking.findUnique({ 
+    where: { code }, 
+    include: { package: true } 
+  })
   if (!b) throw new AppError(404, 'NOT_FOUND', 'Booking tidak ditemukan')
-  if (b.status !== 'MENUNGGU_PEMBAYARAN')
+  
+  if (b.status !== 'MENUNGGU_PEMBAYARAN') {
     throw new AppError(409, 'CONFLICT', 'Booking ini tidak dalam status menunggu pembayaran')
-  if (b.paymentDeadline < new Date())
+  }
+  if (b.paymentDeadline < new Date()) {
     throw new AppError(409, 'EXPIRED', 'Batas waktu pembayaran sudah lewat')
+  }
 
-  // Cek apakah sudah ada payment PENDING / MENUNGGU_KONFIRMASI
-  const existing = await db.payment.findFirst({
+  const existing = await prisma.payment.findFirst({
     where: {
       bookingId: b.id,
+      type: 'DP',
       status: { in: ['PENDING', 'MENUNGGU_KONFIRMASI'] },
     },
-    orderBy: { createdAt: 'desc' },
   })
 
   if (existing) return existing
 
-  return db.payment.create({
+  const dpAmount = b.dpAmount
+  const pelunasanAmount = b.total - dpAmount
+
+  const dpPayment = await prisma.payment.create({
     data: {
       bookingId: b.id,
+      type: 'DP',
       method,
-      amount: b.total,
-      expiresAt: b.paymentDeadline,
+      amount: dpAmount,
+      status: 'PENDING',
+      expiresAt: b.dpDeadline || new Date(Date.now() + 15 * 60 * 1000),
     },
   })
+
+  await prisma.payment.create({
+    data: {
+      bookingId: b.id,
+      type: 'PELUNASAN',
+      method,
+      amount: pelunasanAmount,
+      status: 'PENDING',
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    },
+  })
+
+  return dpPayment
 }
 
 export async function uploadPaymentProof(
@@ -39,8 +63,7 @@ export async function uploadPaymentProof(
   proofUrl: string,
   emitEvent?: (event: string, data: any) => void,
 ) {
-  const db = prisma as any
-  const p = await db.payment.findUnique({
+  const p = await prisma.payment.findUnique({
     where: { id: paymentId },
     include: { booking: { include: { package: true, addons: { include: { addon: true } } } } },
   })
@@ -48,10 +71,10 @@ export async function uploadPaymentProof(
   if (!['PENDING', 'DITOLAK'].includes(p.status))
     throw new AppError(409, 'CONFLICT', 'Tidak bisa upload bukti untuk pembayaran ini')
 
-  // Tandai apakah ini re-upload setelah ditolak
   const isReupload = p.status === 'DITOLAK'
+  const isDP = p.type === 'DP'
 
-  const updated = await db.payment.update({
+  const updated = await prisma.payment.update({
     where: { id: paymentId },
     data: {
       status: 'MENUNGGU_KONFIRMASI',
@@ -61,19 +84,18 @@ export async function uploadPaymentProof(
     include: { booking: { include: { package: true, addons: { include: { addon: true } } } } },
   })
 
-  // Notifikasi realtime ke admin via Socket.IO
   if (emitEvent) {
     emitEvent('payment:proof_uploaded', {
       paymentId: updated.id,
       bookingCode: updated.booking.code,
       customerName: updated.booking.customerName,
       packageName: updated.booking.package.name,
-      amount: updated.booking.total,
+      amount: updated.amount,
       proofUrl,
+      isDP,
     })
   }
 
-  // Kirim email notifikasi ke admin — fire-and-forget (pola sama seperti admin.service.ts)
   sendAdminPaymentNotificationEmail({
     code: updated.booking.code,
     customerName: updated.booking.customerName,
@@ -90,7 +112,7 @@ export async function uploadPaymentProof(
     endTime: updated.booking.endTime,
     location: updated.booking.location,
     method: updated.method,
-    total: updated.booking.total,
+    total: updated.amount,
     proofUrl,
     isReupload,
     uploadedAt: updated.uploadedAt ?? new Date(),
@@ -103,8 +125,7 @@ export async function getPaymentByCode(code: string) {
   const b = await prisma.booking.findUnique({ where: { code } })
   if (!b) throw new AppError(404, 'NOT_FOUND', 'Booking tidak ditemukan')
 
-  const db = prisma as any
-  const payment = await db.payment.findFirst({
+  const payment = await prisma.payment.findFirst({
     where: { bookingId: b.id },
     orderBy: { createdAt: 'desc' },
   })
@@ -112,8 +133,7 @@ export async function getPaymentByCode(code: string) {
 }
 
 export async function getPaymentById(id: string) {
-  const db = prisma as any
-  const p = await db.payment.findUnique({ where: { id } })
+  const p = await prisma.payment.findUnique({ where: { id } })
   if (!p) throw new AppError(404, 'NOT_FOUND', 'Pembayaran tidak ditemukan')
   return p
 }
@@ -137,7 +157,7 @@ export async function checkBookingPaymentStatus(code: string) {
     },
   })
   if (!b) throw new AppError(404, 'NOT_FOUND', 'Booking tidak ditemukan')
-  const payment = (b as any).payments[0]
+  const payment = b.payments[0]
   return {
     bookingStatus: b.status,
     paymentStatus: payment?.status ?? null,
