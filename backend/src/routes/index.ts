@@ -121,9 +121,10 @@ routes.post('/bookings', validate(S.bookingBody), wrap(async (req, res) => {
     startTime: b.startTime,
     endTime: b.endTime,
     location: b.location,
-    package: { name: b.package.name, hours: b.package.hours, price: b.package.price },
+    package: { name: (b as any).package.name, hours: (b as any).package.hours, price: (b as any).package.price },
     total: b.total,
-    paymentDeadline: b.paymentDeadline,
+    dpAmount: (b as any).dpAmount,
+    paymentDeadline: (b as any).dpDeadline,
   }).catch(err => console.error('Gagal mengirim email konfirmasi booking:', err))
 
   res.status(201).json(ok({
@@ -157,6 +158,20 @@ routes.get('/bookings/:code/payment-status', wrap(async (req, res) => {
     throw new AppError(403, 'FORBIDDEN', 'Akses ditolak: token akses booking diperlukan atau tidak valid')
   }
   res.json(ok(await checkBookingPaymentStatus(req.params.code)))
+}))
+
+// 2b. List semua payments untuk booking (DP + Pelunasan)
+routes.get('/bookings/:code/payments/list', wrap(async (req, res) => {
+  if (!verifyBookingToken(req.params.code, req.query.token)) {
+    throw new AppError(403, 'FORBIDDEN', 'Akses ditolak: token akses booking diperlukan atau tidak valid')
+  }
+  const b = await prisma.booking.findUnique({ where: { code: req.params.code } })
+  if (!b) throw new AppError(404, 'NOT_FOUND', 'Booking tidak ditemukan')
+  const payments = await prisma.payment.findMany({
+    where: { bookingId: b.id },
+    orderBy: { createdAt: 'asc' },
+  })
+  res.json(ok(payments))
 }))
 
 // 3. Upload bukti bayar

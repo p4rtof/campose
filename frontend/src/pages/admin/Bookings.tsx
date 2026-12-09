@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Badge, Booking, PKG, STATUS, Status, ADDONS, VOUCHERS, fd, price, rp, useApp, BASE_URL } from './store'
 import { A, useNav } from './router'
 import { BackLink, Btn, Card, Crumbs, Empty, Field, Icon, Input, Modal, PageHead, Select, Skel, Textarea, cx } from './ui'
@@ -185,7 +185,7 @@ export function Bookings() {
             <table className="w-full text-left text-sm">
               <thead className="bg-canvas text-xs tracking-wide text-slate-500 uppercase">
                 <tr>
-                  {['No. Invoice', 'Pemesan', 'Paket', 'Tanggal & Jam', 'Lokasi', 'Total', 'Status Pembayaran', 'Status', ''].map((h) => (
+                  {['No. Invoice', 'Pemesan', 'Paket', 'Tanggal & Jam', 'Lokasi', 'Total', 'DP Status', 'Status Pembayaran', 'Status', ''].map((h) => (
                     <th key={h} className="px-4 py-3 font-medium">{h}</th>
                   ))}
                 </tr>
@@ -299,15 +299,49 @@ const Row = ({ l, v }: { l: string; v: React.ReactNode }) => (
 )
 
 export function Detail() {
-  const { route, get, bookings, confirmPayment, rejectPayment, rescheduleBooking, cancelBooking, completeBooking } = useApp()
+  const { route, get, bookings, confirmPayment, rejectPayment, rescheduleBooking, cancelBooking, completeBooking, toast } = useApp()
   const b: Booking = get(route.id)
-  const [dlg, setDlg] = useState<null | 'konfirmasi' | 'jadwal' | 'batal' | 'selesai' | 'reject' | 'previewProof'>(null)
+  const [dlg, setDlg] = useState<null | 'konfirmasi' | 'jadwal' | 'batal' | 'selesai' | 'reject' | 'previewProof' | 'sendLink' | 'accDP' | 'accPelunasan'>(null)
   const [reason, setReason] = useState('')
   const [adminNote, setAdminNote] = useState('')
   const [nd, setNd] = useState(b.date)
   const [nt, setNt] = useState(b.start)
   const [loading, setLoading] = useState(false)
+  const [payments, setPayments] = useState<any[]>([])
+  const [sendingLink, setSendingLink] = useState(false)
   const pr = price(b)
+
+  // Fetch payments dari API
+  useEffect(() => {
+    const fetchPayments = async () => {
+      try {
+        const token = typeof window !== 'undefined' ? (sessionStorage.getItem('campose-token') || localStorage.getItem('admin_token') || '') : ''
+        const res = await fetch(`${BASE_URL}/api/v1/admin/bookings/${b.inv}`, {
+          headers: { 
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        })
+        if (res.ok) {
+          const response = await res.json()
+          const bookingData = response.data
+          setPayments(bookingData?.payments || [])
+        } else {
+          if (res.status === 401) {
+            localStorage.removeItem('admin_token')
+            localStorage.removeItem('campose-token')
+            window.location.href = '/admin/login'
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch payments:', err)
+      }
+    }
+    if (b.inv) fetchPayments()
+  }, [b.inv])
+
+  const dpPayment = payments.find((p: any) => p.type === 'DP')
+  const pelunasanPayment = payments.find((p: any) => p.type === 'PELUNASAN')
 
   const clash = bookings.some(
     (o) =>
@@ -451,18 +485,88 @@ export function Detail() {
                   )
                 }
               />
-              <div className="flex justify-between py-3">
-                <dt className="font-semibold text-base">Total Tagihan</dt>
-                <dd className="text-xl font-extrabold text-brand">{rp(pr.total)}</dd>
-              </div>
-            </dl>
-          </Card>
-        </div>
+               <div className="flex justify-between py-3">
+                 <dt className="font-semibold text-base">Total Tagihan</dt>
+                 <dd className="text-xl font-extrabold text-brand">{rp(pr.total)}</dd>
+               </div>
+             </dl>
+           </Card>
+         </div>
 
-        <div className="space-y-5">
-          <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Tindakan Admin</h2>
-            <div className="flex flex-col gap-2">
+         <div className="space-y-5">
+           {/* Payment Breakdown: DP vs Pelunasan */}
+           {(dpPayment || pelunasanPayment) && (
+             <Card className="p-5 border-2 border-blue-200 bg-blue-50">
+               <h2 className="mb-4 font-semibold text-blue-900 flex items-center gap-2">
+                 <Icon n="card" /> Rincian Pembayaran (DP + Pelunasan)
+               </h2>
+               <div className="space-y-3">
+                 {/* DP Payment */}
+                 {dpPayment && (
+                   <div className="p-3 bg-white rounded-lg border border-blue-200">
+                     <div className="flex justify-between items-start mb-2">
+                       <div>
+                         <p className="font-semibold text-sm">DP 50%</p>
+                         <p className="text-xs text-slate-500">Nominal: {rp(dpPayment.amount)}</p>
+                       </div>
+                       <span className={`text-xs font-bold px-2 py-1 rounded ${
+                         dpPayment.status === 'PAID' ? 'bg-green-100 text-green-700' :
+                         dpPayment.status === 'MENUNGGU_KONFIRMASI' ? 'bg-purple-100 text-purple-700' :
+                         'bg-amber-100 text-amber-700'
+                       }`}>
+                         {dpPayment.status === 'PAID' ? '✓ Lunas' : dpPayment.status === 'MENUNGGU_KONFIRMASI' ? 'Bukti Uploaded' : 'Menunggu'}
+                       </span>
+                     </div>
+                     {dpPayment.uploadedAt && (
+                       <p className="text-xs text-slate-500 mb-2">Upload: {new Date(dpPayment.uploadedAt).toLocaleString('id-ID')}</p>
+                     )}
+                     {dpPayment.status === 'MENUNGGU_KONFIRMASI' && (
+                       <Btn v="primary" icon="check" full onClick={() => setDlg('accDP')}>
+                         ACC DP (Konfirmasi)
+                       </Btn>
+                     )}
+                   </div>
+                 )}
+
+                 {/* Pelunasan Payment */}
+                 {pelunasanPayment && (
+                   <div className="p-3 bg-white rounded-lg border border-blue-200">
+                     <div className="flex justify-between items-start mb-2">
+                       <div>
+                         <p className="font-semibold text-sm">Sisa Pelunasan</p>
+                         <p className="text-xs text-slate-500">Nominal: {rp(pelunasanPayment.amount)}</p>
+                       </div>
+                       <span className={`text-xs font-bold px-2 py-1 rounded ${
+                         pelunasanPayment.status === 'PAID' ? 'bg-green-100 text-green-700' :
+                         pelunasanPayment.status === 'MENUNGGU_KONFIRMASI' ? 'bg-purple-100 text-purple-700' :
+                         dpPayment?.status === 'PAID' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'
+                       }`}>
+                         {pelunasanPayment.status === 'PAID' ? '✓ Lunas' : pelunasanPayment.status === 'MENUNGGU_KONFIRMASI' ? 'Bukti Uploaded' : dpPayment?.status === 'PAID' ? 'Menunggu' : 'Tunggu DP Lunas'}
+                       </span>
+                     </div>
+                     {pelunasanPayment.uploadedAt && (
+                       <p className="text-xs text-slate-500 mb-2">Upload: {new Date(pelunasanPayment.uploadedAt).toLocaleString('id-ID')}</p>
+                     )}
+                     <div className="flex gap-2">
+                       {pelunasanPayment.status === 'PENDING' && dpPayment?.status === 'PAID' && (
+                         <Btn v="outline" icon="send" full onClick={() => setDlg('sendLink')}>
+                           Kirim Link Pelunasan
+                         </Btn>
+                       )}
+                       {pelunasanPayment.status === 'MENUNGGU_KONFIRMASI' && dpPayment?.status === 'PAID' && (
+                         <Btn v="primary" icon="check" full onClick={() => setDlg('accPelunasan')}>
+                           ACC Pelunasan
+                         </Btn>
+                       )}
+                     </div>
+                   </div>
+                 )}
+               </div>
+             </Card>
+           )}
+           <Card className="p-5">
+             <h2 className="mb-3 font-semibold">Tindakan Admin</h2>
+             <div className="flex flex-col gap-2">
               {b.pay === 'Bukti Diunggah' ? (
                 <>
                   {/* <Btn v="primary" icon="check" full onClick={() => setDlg('konfirmasi')}>
@@ -686,6 +790,166 @@ export function Detail() {
             placeholder="Contoh: Customer meminta reschedule melebihi kuota"
           />
         </Field>
+      </Modal>
+
+      {/* Modal ACC DP */}
+      <Modal
+        open={dlg === 'accDP'}
+        onClose={close}
+        title="Konfirmasi DP 50%?"
+        footer={
+          <>
+            <Btn full onClick={close}>Batal</Btn>
+            <Btn
+              v="primary"
+              full
+              loading={loading}
+              onClick={async () => {
+                if (!dpPayment?.id) return
+                setLoading(true)
+                try {
+                  const token = typeof window !== 'undefined' ? (sessionStorage.getItem('campose-token') || localStorage.getItem('admin_token') || '') : ''
+                  const res = await fetch(`${BASE_URL}/api/v1/admin/payments/${dpPayment.id}/confirm`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({ adminNote: adminNote || 'DP dikonfirmasi oleh admin' }),
+                  })
+                  if (res.ok) {
+                    toast('DP berhasil dikonfirmasi!')
+                    window.location.reload()
+                  } else {
+                    toast('Gagal konfirmasi DP', 'err')
+                  }
+                } catch {
+                  toast('Terjadi kesalahan', 'err')
+                } finally {
+                  setLoading(false)
+                  close()
+                }
+              }}
+            >
+              Ya, ACC DP
+            </Btn>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600 mb-3">
+          DP sebesar <b>{rp(dpPayment?.amount || 0)}</b> akan dikonfirmasi. Status booking akan berubah menjadi <b>MENUNGGU PELUNASAN</b>.
+        </p>
+        <Field label="Catatan Admin (Opsional)">
+          <Input value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="Catatan konfirmasi..." />
+        </Field>
+      </Modal>
+
+      {/* Modal ACC Pelunasan */}
+      <Modal
+        open={dlg === 'accPelunasan'}
+        onClose={close}
+        title="Konfirmasi Pelunasan?"
+        footer={
+          <>
+            <Btn full onClick={close}>Batal</Btn>
+            <Btn
+              v="primary"
+              full
+              loading={loading}
+              onClick={async () => {
+                if (!pelunasanPayment?.id) return
+                setLoading(true)
+                try {
+                  const token = typeof window !== 'undefined' ? (sessionStorage.getItem('campose-token') || localStorage.getItem('admin_token') || '') : ''
+                  const res = await fetch(`${BASE_URL}/api/v1/admin/payments/${pelunasanPayment.id}/confirm`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({ adminNote: adminNote || 'Pelunasan dikonfirmasi oleh admin' }),
+                  })
+                  if (res.ok) {
+                    toast('Pelunasan berhasil dikonfirmasi! Booking LUNAS.')
+                    window.location.reload()
+                  } else {
+                    toast('Gagal konfirmasi pelunasan', 'err')
+                  }
+                } catch {
+                  toast('Terjadi kesalahan', 'err')
+                } finally {
+                  setLoading(false)
+                  close()
+                }
+              }}
+            >
+              Ya, ACC Pelunasan
+            </Btn>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600 mb-3">
+          Pelunasan sebesar <b>{rp(pelunasanPayment?.amount || 0)}</b> akan dikonfirmasi. Status booking akan berubah menjadi <b>TERKONFIRMASI (LUNAS)</b>.
+        </p>
+        <Field label="Catatan Admin (Opsional)">
+          <Input value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="Catatan konfirmasi..." />
+        </Field>
+      </Modal>
+
+      {/* Modal Send Payment Link */}
+      <Modal
+        open={dlg === 'sendLink'}
+        onClose={close}
+        title="Kirim Link Pembayaran Pelunasan?"
+        footer={
+          <>
+            <Btn full onClick={close}>Batal</Btn>
+            <Btn
+              v="primary"
+              full
+              loading={sendingLink}
+              onClick={async () => {
+                setSendingLink(true)
+                try {
+                  const token = typeof window !== 'undefined' ? (sessionStorage.getItem('campose-token') || localStorage.getItem('admin_token') || '') : ''
+                  const res = await fetch(`${BASE_URL}/api/v1/admin/bookings/${b.inv}/send-payment-link`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${token}`,
+                    },
+                  })
+                  const data = await res.json()
+                  if (res.ok) {
+                    toast('Link pembayaran berhasil dikirim ke email customer!')
+                    if (data.data?.paymentLink) {
+                      navigator.clipboard?.writeText(data.data.paymentLink)
+                      toast('Link juga sudah disalin ke clipboard untuk WhatsApp')
+                    }
+                    window.location.reload()
+                  } else {
+                    toast(data.error?.message || 'Gagal mengirim link', 'err')
+                  }
+                } catch {
+                  toast('Terjadi kesalahan', 'err')
+                } finally {
+                  setSendingLink(false)
+                  close()
+                }
+              }}
+            >
+              Kirim via Email
+            </Btn>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600 mb-3">
+          Link pembayaran Pelunasan akan dikirim ke email <b>{b.email}</b>. Link juga akan disalin ke clipboard untuk Anda kirim via WhatsApp.
+        </p>
+        <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-800">
+          <p><b>✉️ Email:</b> Customer akan menerima link pembayaran + instruksi</p>
+          <p className="mt-1"><b>💬 WhatsApp:</b> Link akan disalin otomatis ke clipboard Anda</p>
+        </div>
       </Modal>
     </div>
   )
