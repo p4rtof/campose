@@ -20,6 +20,7 @@
     "KEBIJAKAN": {
       "source": "rag",
       "description": "Aturan pembatalan, reschedule, refund, DP hangus, keterlambatan, perubahan detail acara.",
+      "db_queries": ["settings"],
       "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
     },
     "KELUHAN": {

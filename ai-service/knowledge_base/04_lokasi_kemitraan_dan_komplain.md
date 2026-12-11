@@ -2,7 +2,8 @@
 
 ## 1. Lokasi Photobox & Jam Operasional
 
-- **Lokasi Photobox (Fixed Location):** Di dalam **Lekha Cafe**, Gedung Perpustakaan IPB University, tepat di depan Fakultas Teknik dan Teknologi, Dramaga, Bogor.
+- **Lokasi Photobox (Fixed Location):**
+  - Di dalam **Lekha Cafe**, Gedung Perpustakaan IPB University, tepat di depan Fakultas Teknik dan Teknologi, Dramaga, Bogor.
 - **Informasi Akses & Parkir IPB:**
   - **Senin - Jumat:** Mengikuti aturan parkir terpusat IPB, pengunjung memarkir kendaraan di area **parkiran Graha Widya Wisuda (GWW)** lalu menggunakan bus kampus menuju Gedung Perpustakaan IPB.
   - **Sabtu - Minggu:** Pengunjung dapat memarkir kendaraan langsung di area **parkiran Fakultas Teknik dan Teknologi IPB University**.
