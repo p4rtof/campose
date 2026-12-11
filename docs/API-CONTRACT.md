@@ -212,9 +212,9 @@ Base URL: `AI_SERVICE_URL` (env). Header: `X-Internal-Key`.
 // request
 { "text": "harga paket 4 jam berapa?" }
 // response
-{ "intent": "TANYA_HARGA", "confidence": 0.93, "modelVersion": "logreg-v1" }
+{ "intent": "HARGA_PAKET", "confidence": 0.9976, "modelVersion": "indobert-v1" }
 ```
-`intent` ∈ `TANYA_HARGA | TANYA_JADWAL | BOOKING | KEMITRAAN | KELUHAN | LAINNYA`.
+`intent` ∈ `BOOKING | HARGA_PAKET | INFO_LAYANAN | KEBIJAKAN | KELUHAN | KEMITRAAN | LOKASI_OPERASIONAL | OUT_OF_DOMAIN | PEMBAYARAN | TEMPLATE_FRAME`.
 
 `POST /rag/answer`
 ```json
@@ -227,7 +227,7 @@ Base URL: `AI_SERVICE_URL` (env). Header: `X-Internal-Key`.
 
 Alur `/chat` di Express:
 1. Simpan pesan user → panggil `/classify-intent`.
-2. `LAINNYA`/`KELUHAN` → balasan template (atau arahkan ke WhatsApp CS).
+2. `OUT_OF_DOMAIN`/`KELUHAN` → balasan template (atau arahkan ke WhatsApp CS).
 3. Selain itu → panggil `/rag/answer`.
 4. Simpan balasan + intent di `ChatMessage`, kembalikan ke frontend.
 5. FastAPI gagal / kuota habis → `502` / `503` dengan pesan ramah + tombol WhatsApp.
