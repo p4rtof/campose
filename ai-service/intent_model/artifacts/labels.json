@@ -1,0 +1,12 @@
+{
+    "booking": 0,
+    "harga_paket": 1,
+    "info_layanan": 2,
+    "kebijakan": 3,
+    "keluhan": 4,
+    "kemitraan": 5,
+    "lokasi_operasional": 6,
+    "out_of_domain": 7,
+    "pembayaran": 8,
+    "template_frame": 9
+}
