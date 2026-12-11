@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+rag/vector_store/*
+!rag/vector_store/.gitkeep
+intent_model/artifacts/

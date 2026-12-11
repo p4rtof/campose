@@ -1,0 +1,66 @@
+{
+  "intents": {
+    "profil_layanan": {
+      "source": "rag",
+      "description": "Pertanyaan tentang profil Campose, jenis layanan (photobox, photobooth event, foto, video), dan perbedaan layanan.",
+      "rag_files": ["01_profil_dan_layanan.md"]
+    },
+    "fasilitas_desain_faq": {
+      "source": "rag",
+      "description": "Pertanyaan tentang fasilitas gratis, kapasitas orang, custom photostrip design, katalog frame/background, dan FAQ umum.",
+      "rag_files": ["02_fasilitas_desain_faq.md"]
+    },
+    "harga_paket": {
+      "source": "db_and_rag",
+      "description": "Pertanyaan mengenai harga paket photobox, photobooth event, add-on berbayar, dan ketentuan harga.",
+      "db_queries": ["packages", "addons"],
+      "rag_files": ["02_fasilitas_desain_faq.md"]
+    },
+    "cek_jadwal": {
+      "source": "db_and_rag",
+      "description": "Pertanyaan mengenai ketersediaan tanggal/slot booking photobooth event atau aturan minimal waktu booking.",
+      "db_queries": ["availability", "bookings_summary"],
+      "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
+    },
+    "promo_voucher": {
+      "source": "db_and_rag",
+      "description": "Pertanyaan mengenai promo aktif, kode referral, atau validitas kode voucher.",
+      "db_queries": ["vouchers"],
+      "rag_files": ["02_fasilitas_desain_faq.md"]
+    },
+    "aturan_booking_refund": {
+      "source": "rag",
+      "description": "Pertanyaan alur booking, syarat DP 50% (batas 15 menit), metode pembayaran, reschedule, pembatalan, dan refund.",
+      "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
+    },
+    "lokasi_operasional": {
+      "source": "db_and_rag",
+      "description": "Pertanyaan alamat booth (Lekha Cafe Perpustakaan IPB), rute parkir, jam operasional, dan kontak resmi.",
+      "db_queries": ["settings"],
+      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
+    },
+    "kemitraan": {
+      "source": "rag",
+      "description": "Pertanyaan kerja sama B2B, kampus, EO, brand activation, sponsorship, atau penempatan photobox.",
+      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
+    },
+    "ulasan_pelanggan": {
+      "source": "db",
+      "description": "Permintaan testimoni atau ulasan pelanggan yang sudah dipublikasikan.",
+      "db_queries": ["reviews"]
+    },
+    "komplain_eskalasi": {
+      "source": "escalate",
+      "description": "Keluhan hasil cetak, alat error, keterlambatan, kendala pembayaran, permintaan refund, atau negosiasi khusus.",
+      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
+    },
+    "out_of_scope": {
+      "source": "reject",
+      "description": "Pertanyaan di luar konteks layanan dan operasional Campose."
+    }
+  },
+  "fallback": {
+    "source": "rag",
+    "description": "Fallback jika confidence rendah: cari di seluruh dokumen RAG dan terapkan guardrail ketat."
+  }
+}
