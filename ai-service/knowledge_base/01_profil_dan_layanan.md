@@ -13,7 +13,7 @@
 
 ## 2. Tiga Keunggulan Utama Campose
 
-1. **Integrated Digital Experience:** Ekosistem digital Campose yang dirancang untuk mengintegrasikan informasi layanan, katalog, pemesanan, pengecekan jadwal, pembayaran, atau desain photostrip.
+1. **Integrated Digital Experience:** Campose menyediakan ekosistem digital melalui Campose Web Platform yang memungkinkan pelanggan mengakses informasi layanan, melihat katalog paket, mengecek ketersediaan jadwal, melakukan pemesanan photobooth, dan menyelesaikan pembayaran secara online.
 2. **Free Custom Photostrip Design:** Kebebasan bagi pelanggan untuk meminta atau merancang desain photostrip sendiri secara gratis (frame, warna, stiker, elemen dekoratif sesuai tema).
 3. **Flexible Service & Collaboration Model:** Layanan tersedia baik di lokasi tetap (photobox) maupun di lokasi acara (photobooth event), disertai model kolaborasi kreatif dengan kampus, komunitas, cafe, dan brand.
 
@@ -42,4 +42,4 @@
 - **Layanan yang Tidak Disediakan:**
   - Campose **tidak** memiliki studio foto khusus yang berdiri sendiri (photobox beroperasi di lokasi mitra).
   - Campose **belum** menyediakan penyewaan unit mesin photobox secara lepas/mandiri tanpa pendampingan tim operasional Campose.
-  - **Campose Web Platform** untuk pemesanan online mandiri dan pengecekan jadwal mandiri oleh pelanggan masih dalam tahap pengembangan sehingga belum dapat digunakan langsung oleh publik.
+
