@@ -1,32 +1,44 @@
 
-import json
 import torch
 from pathlib import Path
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
+
 class IntentClassifier:
     def __init__(self, model_dir=None):
+        # Model Hugging Face sebagai default
         if model_dir is None:
-            model_dir = Path(__file__).resolve().parent / "artifacts"
+            model_dir = "andhias/campose-indobert-intent-classification"
 
-        model_dir = Path(model_dir)
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu"
         )
 
+        # Load tokenizer
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
+
+        # Load model
         self.model = AutoModelForSequenceClassification.from_pretrained(
             model_dir
         ).to(self.device)
 
         self.model.eval()
 
-        with open(model_dir / "labels.json", encoding="utf-8") as f:
-            self.label2id = json.load(f)
-
+        # Ambil mapping label dari konfigurasi model
         self.id2label = {
-            int(v): k for k, v in self.label2id.items()
+            int(k): v
+            for k, v in self.model.config.id2label.items()
         }
+
+        # Pastikan mapping label bukan label default
+        if not self.id2label or all(
+            label.startswith("LABEL_")
+            for label in self.id2label.values()
+        ):
+            raise ValueError(
+                "Mapping intent belum tersedia. "
+                "Periksa id2label pada config model."
+            )
 
     def predict(self, text: str) -> tuple[str, float]:
         inputs = self.tokenizer(
@@ -44,4 +56,5 @@ class IntentClassifier:
         confidence, prediction = probs.max(dim=1)
 
         intent = self.id2label[prediction.item()]
+
         return intent, float(confidence.item())
