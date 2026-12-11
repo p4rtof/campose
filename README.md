@@ -5,7 +5,7 @@ Full-stack photobooth rental booking platform with realtime admin dashboard, dat
 | | URL |
 |---|---|
 | Customer site | [campose.web.id](https://campose.web.id) |
-| Admin dashboard | [campose.web.id/admin](https://campose.web.id/admin) |
+| Admin dashboard | [admin.campose.web.id](https://admin.campose.web.id) |
 | Backend API | [api.campose.web.id/api/v1](https://api.campose.web.id/api/v1) |
 
 Built for the Asah 2026 capstone program — Team A26-CS263.
