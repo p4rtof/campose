@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Badge, Booking, PKG, STATUS, Status, ADDONS, VOUCHERS, fd, price, rp, useApp, BASE_URL } from './store'
-import { A, useNav } from './router'
+import { A, toAdminUrl, useNav } from './router'
 import { BackLink, Btn, Card, Crumbs, Empty, Field, Icon, Input, Modal, PageHead, Select, Skel, Textarea, cx } from './ui'
 
 const PS = 8
@@ -330,7 +330,7 @@ export function Detail() {
           if (res.status === 401) {
             localStorage.removeItem('admin_token')
             localStorage.removeItem('campose-token')
-            window.location.href = '/admin/login'
+            window.location.href = toAdminUrl('/login')
           }
         }
       } catch (err) {

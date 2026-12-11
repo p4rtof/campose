@@ -13,6 +13,7 @@ import { DetailPage } from '@/pages/booking/DetailPage'
 import { InvoicePage } from '@/pages/booking/InvoicePage'
 import { PaymentPage } from '@/pages/booking/PaymentPage'
 import AdminApp from '@/pages/admin/AdminApp'
+import { ADMIN_PRODUCTION_ORIGIN, isAdminHost, stripAdminPrefix } from '@/pages/admin/router'
 
 // Daftar halaman customer
 const ROUTES: Record<string, ComponentType> = {
@@ -31,16 +32,28 @@ export default function App() {
   const [b, setB] = useState<Booking>(emptyBooking)
   const set = useCallback((p: Partial<Booking>) => setB((x) => ({ ...x, ...p })), [])
   
+  const adminSubdomain = isAdminHost()
+  const isAdminPath = path === '/admin' || path.startsWith('/admin/')
+
   useEffect(() => {
-    if (path.startsWith('/admin')) {
+    if (adminSubdomain || isAdminPath) {
       document.title = 'Campose Admin — Dashboard Manajemen Realtime'
     } else {
       document.title = 'Campose | Self-Service Photobox & Event Photobooth'
     }
-  }, [path])
+  }, [adminSubdomain, isAdminPath])
 
-  // Rute admin: gunakan AdminApp dengan UI dan realtime database
-  if (path === '/admin' || path.startsWith('/admin/')) {
+  useEffect(() => {
+    if (typeof window === 'undefined' || adminSubdomain || !isAdminPath) return
+    const host = window.location.hostname.toLowerCase()
+    if (host === 'campose.web.id' || host === 'www.campose.web.id') {
+      const subPath = stripAdminPrefix(path)
+      window.location.replace(`${ADMIN_PRODUCTION_ORIGIN}${subPath}${window.location.search}`)
+    }
+  }, [adminSubdomain, isAdminPath, path])
+
+  // Rute admin: subdomain admin.campose.web.id atau fallback /admin di local/preview
+  if (adminSubdomain || isAdminPath) {
     return <AdminApp />
   }
 

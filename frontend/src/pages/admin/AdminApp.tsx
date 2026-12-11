@@ -6,7 +6,7 @@ import Calendar from './Calendar'
 import { Invoice, Payments } from './Payments'
 import Voucher, { VoucherForm } from './Voucher'
 import Settings from './Settings'
-import { A, NavCtx, useNav } from './router'
+import { A, NavCtx, isAdminHost, stripAdminPrefix, toAdminUrl, useNav } from './router'
 import { Provider, useApp } from './store'
 import { Btn, Icon, Logo, cx } from './ui'
 
@@ -342,11 +342,16 @@ function Shell({ onLogout, adminUser }: { onLogout: () => void; adminUser: { id:
   )
 }
 
-const PUBLIC = ['/admin/login', '/admin/lupa-password']
-const clean = (p: string) => p.replace(/\/+$/, '') || '/admin'
+const PUBLIC = ['/login', '/lupa-password']
 
 export default function AdminApp() {
-  const [loc, setLoc] = useState(() => window.location.pathname + window.location.search)
+  const [loc, setLoc] = useState(() => {
+    const raw = window.location.pathname + window.location.search
+    if (isAdminHost() && (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/'))) {
+      return stripAdminPrefix(window.location.pathname) + window.location.search
+    }
+    return raw
+  })
   const [token, setToken] = useState(() => {
     return sessionStorage.getItem('campose-token') || localStorage.getItem('admin_token') || ''
   })
@@ -362,10 +367,19 @@ export default function AdminApp() {
   const auth = Boolean(token)
 
   const navigate = useCallback((to: string, replace?: boolean) => {
-    if (to === window.location.pathname + window.location.search) return
-    replace ? history.replaceState(null, '', to) : history.pushState(null, '', to)
-    setLoc(to)
+    const target = toAdminUrl(to)
+    if (target === window.location.pathname + window.location.search) return
+    replace ? history.replaceState(null, '', target) : history.pushState(null, '', target)
+    setLoc(target)
     window.scrollTo(0, 0)
+  }, [])
+
+  useEffect(() => {
+    if (isAdminHost() && (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/'))) {
+      const cleanUrl = stripAdminPrefix(window.location.pathname) + window.location.search
+      history.replaceState(null, '', cleanUrl)
+      setLoc(cleanUrl)
+    }
   }, [])
 
   useEffect(() => {
@@ -374,13 +388,13 @@ export default function AdminApp() {
     return () => window.removeEventListener('popstate', h)
   }, [])
 
-  const path = clean(loc.split('?')[0])
+  const path = stripAdminPrefix(loc.split('?')[0])
   const isPublic = PUBLIC.includes(path)
 
   const login = (_tok: string, admin: any) => {
     setToken(_tok)
     setAdminUser(admin || null)
-    navigate('/admin', true)
+    navigate('/', true)
   }
 
   const logout = () => {
@@ -391,7 +405,7 @@ export default function AdminApp() {
     localStorage.removeItem('admin_user')
     setToken('')
     setAdminUser(null)
-    navigate('/admin/login')
+    navigate('/login')
   }
 
   return (

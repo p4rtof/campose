@@ -95,8 +95,7 @@ export function formatDateIndo(dateStr: Date | string) {
 }
 
 function getFrontendUrl(): string {
-  return process.env.FRONTEND_URL || 
-    (process.env.ADMIN_DASHBOARD_URL?.replace(/\/admin\/?$/, '') || 'https://campose.web.id')
+  return process.env.FRONTEND_URL || 'https://campose.web.id'
 }
 
 function getSupportEmail(): string {
@@ -605,7 +604,8 @@ export async function sendAdminPaymentNotificationEmail(data: AdminPaymentNotifD
   }
 
   const apiBase    = process.env.API_PUBLIC_URL || 'https://api.campose.web.id'
-  const adminUrl   = `${process.env.ADMIN_DASHBOARD_URL || 'https://campose.web.id/admin'}/pembayaran`
+  const adminBase  = (process.env.ADMIN_DASHBOARD_URL || 'https://admin.campose.web.id').replace(/\/+$/, '')
+  const adminUrl   = `${adminBase}/pembayaran`
   const uploadedAt = data.uploadedAt || new Date()
 
   const uploadedAtStr = uploadedAt.toLocaleString('id-ID', {

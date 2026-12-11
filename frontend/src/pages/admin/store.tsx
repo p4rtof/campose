@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { io as socketIO, Socket } from 'socket.io-client'
-import { useNav } from './router'
+import { stripAdminPrefix, toAdminUrl, useNav } from './router'
 import { cx, Icon } from './ui'
 
 export const BASE_URL = import.meta.env.VITE_API_URL;
@@ -687,9 +687,9 @@ export function Provider({ children }: { children: ReactNode }) {
   }
 
   // Parse path untuk router internal admin
-  const cleanPath = loc.replace(/^\/admin/, '') || '/'
-  const u = new URL(cleanPath, 'http://x')
-  const parts = u.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+  const u = new URL(loc, 'http://x')
+  const normalizedPathname = stripAdminPrefix(u.pathname)
+  const parts = normalizedPathname.split('/').filter(Boolean).map(decodeURIComponent)
   const byInv = (inv?: string) => bookings.find((b) => b.inv === inv || b.id === inv)?.id
 
   let route: Route = { p: 'notfound' }
@@ -705,18 +705,18 @@ export function Provider({ children }: { children: ReactNode }) {
   const go: S['go'] = (p, id, extra) => {
     const inv = bookings.find((x) => x.id === id || x.inv === id)?.inv || id
     const to: Record<string, string> = {
-      dashboard: '/admin',
-      booking: '/admin/booking',
-      tambah: '/admin/booking/tambah',
-      detail: '/admin/booking/' + inv,
-      calendar: '/admin/kalender',
-      payments: '/admin/pembayaran',
-      invoice: '/admin/pembayaran/' + inv,
-      voucher: '/admin/voucher',
-      voucherForm: '/admin/voucher/' + (extra ?? 'baru'),
-      settings: '/admin/pengaturan',
+      dashboard: '/',
+      booking: '/booking',
+      tambah: '/booking/tambah',
+      detail: '/booking/' + inv,
+      calendar: '/kalender',
+      payments: '/pembayaran',
+      invoice: '/pembayaran/' + inv,
+      voucher: '/voucher',
+      voucherForm: '/voucher/' + (extra ?? 'baru'),
+      settings: '/pengaturan',
     }
-    navigate(to[p] ?? '/admin')
+    navigate(toAdminUrl(to[p] ?? '/'))
   }
 
   return (
