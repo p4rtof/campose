@@ -1,98 +1,63 @@
-# intent_model/ (dikerjakan terpisah)
+# intent_model/
 
-Folder ini sengaja **dikosongkan**. Isinya dibuat oleh yang mengerjakan model intent,
-lalu disambungkan ke `ai-service` lewat kontrak di bawah.
+Klasifikasi intent pertanyaan pelanggan Campose (IndoBERT, `indobenchmark/indobert-base-p1`).
 
-## Yang harus dibuat di folder ini
+## Isi folder
 
 ```
 intent_model/
 ├── __init__.py
+├── classifier.py        # inference: IntentClassifier().predict(text) -> (label, confidence)
+├── train.py             # training + evaluasi (val dan test)
 ├── dataset/
-│   └── intents.jsonl      # contoh kalimat user per label intent (train/eval)
-├── artifacts/             # model/vectorizer/embedding hasil training (jangan di-commit)
-├── train.py               # melatih + mengevaluasi model
-└── classifier.py          # inference: predict(text) -> (label, confidence)
+│   └── intents.jsonl    # data latih
+└── artifacts/           # hasil training (tidak di-commit; model disimpan di Hugging Face)
 ```
 
-## Kontrak yang WAJIB dipenuhi
+## Label intent (10 kelas)
 
-`classifier.py` harus punya class dengan method:
-
-```python
-def predict(self, text: str) -> tuple[str, float]:
-    """Return (label_intent, confidence 0.0-1.0)."""
-```
-
-Contoh kerangka:
-
-```python
-# intent_model/classifier.py
-from typing import Tuple
-
-class IntentClassifier:
-    def __init__(self):
-        # load model dari intent_model/artifacts/
-        ...
-
-    def predict(self, text: str) -> Tuple[str, float]:
-        ...
-        return "harga_paket", 0.93
-```
-
-## Daftar label intent (harus persis sama dengan `config/intent_routing.json`)
-
-| Label | Sumber data |
+| Label | Diarahkan ke |
 |---|---|
-| `profil_layanan` | RAG |
-| `fasilitas_desain_faq` | RAG |
-| `harga_paket` | DB + RAG |
-| `cek_jadwal` | DB + RAG |
-| `promo_voucher` | DB + RAG |
-| `aturan_booking_refund` | RAG |
-| `lokasi_operasional` | DB + RAG |
-| `kemitraan` | RAG |
-| `ulasan_pelanggan` | DB |
-| `komplain_eskalasi` | Eskalasi ke admin |
-| `out_of_scope` | Ditolak sopan |
+| `BOOKING` | database (jadwal) + dokumen booking |
+| `HARGA_PAKET` | database (paket, add-on, voucher) + dokumen |
+| `INFO_LAYANAN` | dokumen profil dan fasilitas |
+| `KEBIJAKAN` | dokumen kebijakan (refund, reschedule, dll.) |
+| `KELUHAN` | eskalasi ke admin WhatsApp |
+| `KEMITRAAN` | dokumen kemitraan |
+| `LOKASI_OPERASIONAL` | database (setting) + dokumen lokasi |
+| `OUT_OF_DOMAIN` | ditolak dengan sopan |
+| `PEMBAYARAN` | dokumen pembayaran |
+| `TEMPLATE_FRAME` | dokumen template dan desain |
 
-Kalau label ditambah/diubah, sesuaikan juga `config/intent_routing.json`.
+Pemetaan ada di `config/intent_routing.json`. Jika label berubah, ubah kunci di file itu dan
+tiga label yang dipakai langsung di `services/guardrails.py` (`OUT_OF_DOMAIN`, `KELUHAN`, `KEBIJAKAN`, `BOOKING`).
 
 ## Format dataset (`dataset/intents.jsonl`)
 
-Satu baris satu contoh:
+Satu baris satu contoh, wajib ada `split` (`train` / `validation` / `test`):
 
 ```json
-{"text": "kak paket photobooth event berapa ya?", "intent": "harga_paket"}
-{"text": "tanggal 20 masih kosong gak?", "intent": "cek_jadwal"}
+{"text": "kak paket photobooth event berapa?", "intent": "HARGA_PAKET", "split": "train"}
 ```
 
-Tips: sertakan bahasa gaul/singkatan (misal "kak", "brp", "gmn"), minimal beberapa
-puluh contoh per label, dan buat contoh `out_of_scope` yang cukup banyak.
+Semua label yang ada di validation/test harus ada juga di train.
 
-## Cara menyambungkan ke ai-service
+## Training
 
-**Opsi 1: inject langsung di Python** (`api/routes.py`):
+Dari folder `ai-service/` (butuh `scikit-learn` untuk metrik, selain torch dan transformers):
 
-```python
-from intent_model.classifier import IntentClassifier
-
-chat_service = ChatService(intent_predictor=IntentClassifier())
+```bash
+pip install scikit-learn
+python -m intent_model.train
 ```
 
-**Opsi 2: lewat backend.** Backend memanggil intent_model lebih dulu, lalu mengirim
-hasilnya di body `POST /api/v1/chat`:
+Hasil model dan tokenizer ada di `artifacts/` lalu di-upload ke Hugging Face Hub.
 
-```json
-{ "message": "harga paket berapa?", "intent": "harga_paket", "confidence": 0.93 }
-```
+## Dipakai di ai-service
 
-Jika `intent` dikirim, ai-service memakai nilai itu dan melewati prediktor internal.
-
-## Catatan
-
-- Selama folder ini kosong, ai-service memakai `DummyIntentPredictor` (keyword sederhana) di
-  `services/router.py`. Hanya untuk testing, bukan produksi.
-- Jika `confidence` < `INTENT_CONFIDENCE_THRESHOLD` (default 0.65), router otomatis
-  fallback ke pencarian RAG di seluruh dokumen.
-- Hapus `artifacts/` dari git (sudah ada di `.gitignore`).
+- `api/routes.py` memuat `IntentClassifier` saat server start. Repo Hugging Face default ada di `classifier.py`;
+  bisa diganti lewat `INTENT_MODEL_REPO` di `.env`.
+- Jika repo private, isi `HF_TOKEN` (token tipe Read) di `.env`.
+- Jika model gagal dimuat, service memakai prediktor keyword sementara dan menulis pesan error di log.
+  `GET /api/v1/health` menampilkan `intent_predictor` yang sedang aktif.
+- Confidence di bawah `INTENT_CONFIDENCE_THRESHOLD` (default 0.65) otomatis jatuh ke fallback RAG.

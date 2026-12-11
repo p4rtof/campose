@@ -1,66 +1,60 @@
 {
   "intents": {
-    "profil_layanan": {
-      "source": "rag",
-      "description": "Pertanyaan tentang profil Campose, jenis layanan (photobox, photobooth event, foto, video), dan perbedaan layanan.",
-      "rag_files": ["01_profil_dan_layanan.md"]
-    },
-    "fasilitas_desain_faq": {
-      "source": "rag",
-      "description": "Pertanyaan tentang fasilitas gratis, kapasitas orang, custom photostrip design, katalog frame/background, dan FAQ umum.",
-      "rag_files": ["02_fasilitas_desain_faq.md"]
-    },
-    "harga_paket": {
+    "BOOKING": {
       "source": "db_and_rag",
-      "description": "Pertanyaan mengenai harga paket photobox, photobooth event, add-on berbayar, dan ketentuan harga.",
-      "db_queries": ["packages", "addons"],
-      "rag_files": ["02_fasilitas_desain_faq.md"]
-    },
-    "cek_jadwal": {
-      "source": "db_and_rag",
-      "description": "Pertanyaan mengenai ketersediaan tanggal/slot booking photobooth event atau aturan minimal waktu booking.",
-      "db_queries": ["availability", "bookings_summary"],
+      "description": "Cara/alur pemesanan, cek ketersediaan tanggal atau slot, batas waktu booking, kapasitas unit event.",
+      "db_queries": ["availability", "bookings_summary", "settings"],
       "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
     },
-    "promo_voucher": {
+    "HARGA_PAKET": {
       "source": "db_and_rag",
-      "description": "Pertanyaan mengenai promo aktif, kode referral, atau validitas kode voucher.",
-      "db_queries": ["vouchers"],
+      "description": "Harga paket photobox/photobooth event, add-on, promo atau voucher aktif.",
+      "db_queries": ["packages", "addons", "vouchers"],
       "rag_files": ["02_fasilitas_desain_faq.md"]
     },
-    "aturan_booking_refund": {
+    "INFO_LAYANAN": {
       "source": "rag",
-      "description": "Pertanyaan alur booking, syarat DP 50% (batas 15 menit), metode pembayaran, reschedule, pembatalan, dan refund.",
+      "description": "Profil Campose, jenis layanan, fasilitas gratis, kapasitas sesi, FAQ umum.",
+      "rag_files": ["01_profil_dan_layanan.md", "02_fasilitas_desain_faq.md"]
+    },
+    "KEBIJAKAN": {
+      "source": "rag",
+      "description": "Aturan pembatalan, reschedule, refund, DP hangus, keterlambatan, perubahan detail acara.",
       "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
     },
-    "lokasi_operasional": {
+    "KELUHAN": {
+      "source": "escalate",
+      "description": "Keluhan hasil cetak, alat error, keterlambatan layanan, kendala transaksi, permintaan kompensasi.",
+      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
+    },
+    "KEMITRAAN": {
+      "source": "rag",
+      "description": "Kerja sama B2B, kampus, EO, brand activation, sponsorship, penempatan photobox.",
+      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
+    },
+    "LOKASI_OPERASIONAL": {
       "source": "db_and_rag",
-      "description": "Pertanyaan alamat booth (Lekha Cafe Perpustakaan IPB), rute parkir, jam operasional, dan kontak resmi.",
+      "description": "Alamat booth (Lekha Cafe Perpustakaan IPB), rute parkir, jam operasional, kontak resmi.",
       "db_queries": ["settings"],
       "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
     },
-    "kemitraan": {
-      "source": "rag",
-      "description": "Pertanyaan kerja sama B2B, kampus, EO, brand activation, sponsorship, atau penempatan photobox.",
-      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
-    },
-    "ulasan_pelanggan": {
-      "source": "db",
-      "description": "Permintaan testimoni atau ulasan pelanggan yang sudah dipublikasikan.",
-      "db_queries": ["reviews"]
-    },
-    "komplain_eskalasi": {
-      "source": "escalate",
-      "description": "Keluhan hasil cetak, alat error, keterlambatan, kendala pembayaran, permintaan refund, atau negosiasi khusus.",
-      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
-    },
-    "out_of_scope": {
+    "OUT_OF_DOMAIN": {
       "source": "reject",
       "description": "Pertanyaan di luar konteks layanan dan operasional Campose."
+    },
+    "PEMBAYARAN": {
+      "source": "rag",
+      "description": "Metode pembayaran (QRIS, GoPay), DP 50% dan batas 15 menit, bukti bayar, pelunasan.",
+      "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
+    },
+    "TEMPLATE_FRAME": {
+      "source": "rag",
+      "description": "Pilihan template, frame, background, custom photostrip design dan batas materi H-3.",
+      "rag_files": ["02_fasilitas_desain_faq.md"]
     }
   },
   "fallback": {
     "source": "rag",
-    "description": "Fallback jika confidence rendah: cari di seluruh dokumen RAG dan terapkan guardrail ketat."
+    "description": "Fallback jika confidence rendah atau label tidak dikenal: cari di seluruh dokumen RAG dan terapkan guardrail ketat."
   }
 }
