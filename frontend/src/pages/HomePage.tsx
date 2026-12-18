@@ -28,7 +28,7 @@ const SERVICES = [
     icon: 'pin',
     eyebrow: 'Self-Service · Lekha Cafe',
     title: 'Photobox',
-    desc: 'Photobox self-service di lokasi mitra kami. Foto, cetak, langsung bawa pulang.',
+    desc: 'Photobox di Lekha Cafe, Gedung Perpustakaan IPB. Foto bersama teman, pasangan, dan keluarga!',
     highlight: 'Tersedia voucher promo mitra',
     cta: 'Lihat Lokasi & Promo',
     to: '/photobox',
@@ -36,10 +36,10 @@ const SERVICES = [
   },
   {
     icon: 'camera',
-    eyebrow: 'Durasi 2 / 4 / 8 Jam',
-    title: 'Photobooth',
-    desc: 'Sewa untuk wedding, kampus, kantor, hingga aktivasi brand. Cetak tanpa batas + hasil digital instan.',
-    highlight: 'Frame custom gratis',
+    eyebrow: 'Durasi 2 / 3 / 4 Jam',
+    title: 'Photobooth Event',
+    desc: 'Abadikan momentmu di setiap event. Cocok untuk wedding, kampus, kantor, hingga aktivasi brand.',
+    highlight: 'Unlimited print',
     cta: 'Booking Photobooth',
     to: '/booking-photobooth',
     featured: true,
@@ -49,7 +49,7 @@ const SERVICES = [
     eyebrow: 'Design Your Photostrip',
     title: 'Custom Frame',
     desc: 'Rancang photostrip impianmu sendiri. Pilih tema, warna, layout foto, lalu tambahkan nama acara atau logo.',
-    highlight: 'Gratis tanpa biaya desain',
+    highlight: 'Free jasa design',
     cta: 'Buat Desain',
     href: GFORM,
     featured: false,
@@ -192,8 +192,8 @@ export function HomePage() {
             {SERVICES.map((s) => {
               const btnClass = 'btn btn-outline rounded-full !h-11 !px-6 text-sm inline-flex items-center gap-2 hover:bg-brand hover:text-white transition-colors'
               return (
-                <div key={s.title} className="rounded-2xl md:rounded-3xl bg-[#F7FAFF] border border-brand/15 p-6 md:p-8 flex items-start gap-5 md:gap-6">
-                  <div className="w-14 h-14 rounded-2xl bg-brand/10 text-brand grid place-items-center shrink-0">
+                <div key={s.title} className="rounded-xl bg-[#F7FAFF] border border-brand/15 p-6 md:p-8 flex items-start gap-5 md:gap-6">
+                  <div className="w-14 h-14 rounded-xl bg-brand/10 text-brand grid place-items-center shrink-0">
                     <Icon n={s.icon} s={26} />
                   </div>
                   <div className="flex-1 min-w-0 flex flex-col h-full">
