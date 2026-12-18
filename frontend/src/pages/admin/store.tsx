@@ -135,11 +135,13 @@ export const TABS = [['paket', 'Paket & Harga'], ['add-on', 'Add On'], ['syarat'
 
 // Helper transform backend booking DB record -> frontend UI Booking object
 function mapDbBooking(raw: any): Booking {
-  // Prioritas: payment dengan bukti upload (MENUNGGU_KONFIRMASI/PAID) > payment terbaru
-  const latestPay = raw.payments?.find((p: any) => p.paymentProofUrl) 
-    || raw.payments?.find((p: any) => p.status === 'MENUNGGU_KONFIRMASI') 
-    || raw.payments?.find((p: any) => p.status === 'PAID')
-    || raw.payments?.[raw.payments.length - 1] // fallback: payment terakhir
+  // Prioritas: payment yang sedang menunggu konfirmasi & punya bukti > payment terbaru dengan bukti > fallback
+  const paymentsList = Array.isArray(raw.payments) ? raw.payments : []
+  const latestPay = paymentsList.find((p: any) => p.status === 'MENUNGGU_KONFIRMASI' && p.paymentProofUrl)
+    || [...paymentsList].reverse().find((p: any) => p.paymentProofUrl)
+    || paymentsList.find((p: any) => p.status === 'MENUNGGU_KONFIRMASI')
+    || paymentsList.find((p: any) => p.status === 'PAID')
+    || paymentsList[paymentsList.length - 1]
   const payStatusMap: Record<string, PayStatus> = {
     PENDING: 'Menunggu',
     MENUNGGU_KONFIRMASI: 'Bukti Diunggah',

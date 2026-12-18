@@ -63,6 +63,8 @@ export interface BookingEmailData {
   eventName?: string | null
   eventType?: string
   total: number
+  paymentType?: 'DP' | 'PELUNASAN'
+  paidAmount?: number
   package: {
     name: string
     hours: number
@@ -248,11 +250,21 @@ export async function sendBookingCreatedEmail(data: BookingCreatedEmailData) {
  * Kirim email konfirmasi (ACC) pembayaran & detail pesanan lengkap ke customer
  */
 export async function sendBookingConfirmedEmail(data: BookingEmailData) {
+  const isDP = data.paymentType === 'DP'
   const formattedDate = formatDateIndo(data.eventDate)
   const formattedTotal = formatRupiah(data.total)
+  const paidAmount = data.paidAmount ?? Math.round(data.total * 0.5)
+  const remainingAmount = Math.max(0, data.total - paidAmount)
+  const formattedPaid = formatRupiah(paidAmount)
+  const formattedRemaining = formatRupiah(remainingAmount)
   const addonList = (data.addons && data.addons.length > 0)
     ? data.addons.map((a) => `${a.addon?.name || 'Add-on'} (${a.qty}x)`).join(', ')
     : 'Tidak ada'
+
+  const badgeText = isDP ? '✓ PEMBAYARAN DP 50% DI-ACC' : '✓ PEMBAYARAN DI-ACC / LUNAS'
+  const introText = isDP
+    ? `Kabar gembira! Bukti pembayaran <b>DP 50% (${formattedPaid})</b> untuk pesanan photobooth Anda dengan kode booking <b>${data.code}</b> telah <b>dikonfirmasi dan disetujui (ACC) oleh admin</b>. Jadwal photobooth Anda telah resmi diamankan. Sisa pelunasan sebesar <b>${formattedRemaining}</b> dapat dibayarkan sebelum acara berlangsung.`
+    : `Kabar gembira! Bukti pembayaran untuk pesanan photobooth Anda dengan kode booking <b>${data.code}</b> telah <b>dikonfirmasi dan disetujui (ACC) oleh admin</b>. Jadwal photobooth Anda telah resmi terdaftar dalam kalender operasional kami.`
 
   const html = `
 <!DOCTYPE html>
@@ -288,12 +300,12 @@ export async function sendBookingConfirmedEmail(data: BookingEmailData) {
     <div class="header">
       <h1>CAMPOSE PHOTOBOOTH</h1>
       <p>Instant Memories, Endless Fun</p>
-      <div class="badge-success">✓ PEMBAYARAN DI-ACC / LUNAS</div>
+      <div class="badge-success">${badgeText}</div>
     </div>
     <div class="body">
       <div class="greeting">Halo, ${data.customerName}! 👋</div>
       <p class="intro">
-        Kabar gembira! Bukti pembayaran untuk pesanan photobooth Anda dengan kode booking <b>${data.code}</b> telah <b>dikonfirmasi dan disetujui (ACC) oleh admin</b>. Jadwal photobooth Anda telah resmi terdaftar dalam kalender operasional kami.
+        ${introText}
       </p>
 
       <div class="card">
@@ -307,6 +319,8 @@ export async function sendBookingConfirmedEmail(data: BookingEmailData) {
         <div class="row"><span class="label">Lokasi / Venue : </span><span class="value"> ${data.location}</span></div>
         <div class="row"><span class="label">Nama / Jenis Acara : </span><span class="value"> ${data.eventName || data.eventType || 'Event Photobooth'}</span></div>
         <div class="row"><span class="label">Add-on Terpilih : </span><span class="value"> ${addonList}</span></div>
+        ${isDP ? `<div class="row"><span class="label">DP 50% Dibayar : </span><span class="value" style="color: #059669;"> ${formattedPaid} (Lunas)</span></div>
+        <div class="row"><span class="label">Sisa Pelunasan : </span><span class="value" style="color: #d97706;"> ${formattedRemaining}</span></div>` : ''}
         <div class="row total-row"><span class="label">Total Pembayaran : </span><span class="value"> ${formattedTotal}</span></div>
       </div>
 

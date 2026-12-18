@@ -1,5 +1,6 @@
 import multer from 'multer'
 import path from 'path'
+import WebSocket from 'ws'
 import { createClient } from '@supabase/supabase-js'
 
 export const uploadMiddleware = multer({
@@ -24,7 +25,11 @@ export async function uploadProofToSupabase(file: Express.Multer.File, paymentId
     throw new Error('Konfigurasi SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diisi di .env')
   }
 
-  const supabase = createClient(supabaseUrl, supabaseKey)
+  const supabase = createClient(supabaseUrl, supabaseKey, {
+    realtime: {
+      transport: WebSocket as unknown as typeof globalThis.WebSocket,
+    },
+  })
   const ext = path.extname(file.originalname) || '.jpg'
   const filePath = `payment-proofs/${paymentId}-${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`
 

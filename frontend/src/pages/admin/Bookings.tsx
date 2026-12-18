@@ -430,7 +430,7 @@ export function Detail() {
                 className="group relative cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-100 max-h-72 flex items-center justify-center"
               >
                 <img
-                  src={`${BASE_URL}${b.paymentProofUrl}`}
+                  src={b.paymentProofUrl.startsWith('http') ? b.paymentProofUrl : `${BASE_URL}${b.paymentProofUrl}`}
                   alt="Bukti Transfer"
                   className="max-h-72 w-full object-contain transition group-hover:scale-102"
                 />
@@ -687,7 +687,7 @@ export function Detail() {
         <Modal open={dlg === 'previewProof'} onClose={close} title={`Bukti Bayar #${b.inv}`} wide>
           <div className="flex flex-col items-center">
             <img
-              src={`${BASE_URL}${b.paymentProofUrl}`}
+              src={b.paymentProofUrl.startsWith('http') ? b.paymentProofUrl : `${BASE_URL}${b.paymentProofUrl}`}
               alt="Bukti Transfer Penuh"
               className="max-h-[75vh] w-auto rounded-xl object-contain shadow-md"
             />
