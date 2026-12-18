@@ -109,24 +109,25 @@ export async function freeSlots(
       return { start: timeStr, available: false, reason: 'Jadwal penuh' }
     }
 
-    // 5. Cek apakah ada tabrakan dengan booking yang sudah ada
-    // Contoh: jika jam 10.00 ada booking 2 jam (10-12), maka slot 10.00 dan 11.00 auto disabled!
-    const free = isFree(h, hours, busy)
-    
-    // Check unit availability
-    if (!unitsAvailable && free) {
+    // 5. Cek tabrakan dengan booking yang sudah ada beserta buffer H-1 jam & H+1 jam
+    const overlappingCount = busy.filter(
+      (b) => h < b.end + 1 && h + hours > b.start - 1,
+    ).length
+    const slotAvailableUnits = Math.max(0, 2 - overlappingCount)
+
+    if (slotAvailableUnits <= 0) {
       return {
         start: timeStr,
         available: false,
         reason: 'Kapasitas penuh - Cek ketersediaan operator via WhatsApp',
+        availableUnits: 0,
       }
     }
-    
+
     return {
       start: timeStr,
-      available: free && unitsAvailable,
-      reason: free ? undefined : 'Sudah dibooking',
-      availableUnits,
+      available: true,
+      availableUnits: slotAvailableUnits,
     }
   })
 }

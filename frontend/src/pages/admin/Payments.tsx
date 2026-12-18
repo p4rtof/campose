@@ -417,7 +417,6 @@ export function Invoice() {
                 <p className="font-semibold text-slate-700 uppercase tracking-wider text-[11px]">Rincian Pembiayaan</p>
                 <p>• Paket Photobooth: <span className="font-medium text-slate-700">{rp(pkgPrice)}</span></p>
                 <p>• Layanan Tambahan (Add-on): <span className="font-medium text-slate-700">{activeAddons.length} item ({rp(addonsSubtotal)})</span></p>
-                <p>• Biaya Transportasi: <span className="text-emerald-600 font-medium">Gratis (Jabodetabek)</span></p>
               </div>
 
               {/* Detailed calculation box */}
@@ -466,9 +465,7 @@ export function Invoice() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-slate-600">
             <div>
               <p>Metode: <strong className="text-ink">{b.method}</strong></p>
-              <p className="mt-1">
-                Transfer ke <strong className="text-ink">BCA 123 456 7890</strong> a.n. <strong className="text-ink">PT Campose Indonesia</strong>
-              </p>
+              
               {b.paidAt && (
                 <p className="mt-2 text-emerald-600 font-semibold text-sm">
                   ✓ Pembayaran diverifikasi pada {b.paidAt}

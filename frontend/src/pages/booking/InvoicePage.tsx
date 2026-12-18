@@ -262,16 +262,6 @@ export function InvoicePage() {
                   )
                 })}
 
-                {/* 3. Transport Row */}
-                <tr>
-                  <td className="py-3 text-ink">
-                    <div className="text-slate-700">Biaya Transport Wilayah Jabodetabek</div>
-                    <div className="text-xs text-slate-400">Gratis ongkir untuk area operasional Jabodetabek</div>
-                  </td>
-                  <td className="py-3 text-center text-slate-400">—</td>
-                  <td className="py-3 text-right text-emerald-600 font-medium">Gratis</td>
-                  <td className="py-3 text-right text-emerald-600 font-medium">Rp0</td>
-                </tr>
               </tbody>
             </table>
 
@@ -283,7 +273,6 @@ export function InvoicePage() {
                   <p className="font-semibold text-slate-700 uppercase tracking-wider text-[11px]">Rincian Pembiayaan</p>
                   <p>• Paket Photobooth: <span className="font-medium text-slate-700">{fmt(pkgPrice)}</span></p>
                   <p>• Layanan Tambahan (Add-on): <span className="font-medium text-slate-700">{activeAddons.length} item ({fmt(addonsSubtotal)})</span></p>
-                  <p>• Biaya Transportasi: <span className="text-emerald-600 font-medium">Gratis (Jabodetabek)</span></p>
                 </div>
 
                 {/* Detailed calculation box */}
@@ -319,26 +308,28 @@ export function InvoicePage() {
                     <span className="text-base font-bold text-ink">Total Akhir</span>
                     <span className="text-xl font-extrabold text-brand tabular-nums">{fmt(total)}</span>
                   </div>
+
+                  <div className="flex justify-between text-slate-700 pt-2 border-t border-dashed border-slate-300">
+                    <span className="font-semibold">DP 50% (Bayar Sekarang)</span>
+                    <span className="font-bold tabular-nums text-brand">{fmt(Math.round(total * 0.5))}</span>
+                  </div>
+
+                  <div className="flex justify-between text-slate-500 text-xs">
+                    <span>Sisa Pelunasan (50%)</span>
+                    <span className="font-medium tabular-nums">{fmt(total - Math.round(total * 0.5))}</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* ── PAYMENT INFO ───────────────────────────────── */}
-          <div className="mx-6 md:mx-10 border-t border-dashed border-slate-300 py-5">
-            <p className="text-[11px] uppercase tracking-[.18em] font-bold text-slate-400 mb-3">
-              Instruksi Pembayaran
-            </p>
-            <div className="text-sm text-slate-600 leading-relaxed">
-              <p>Transfer ke <strong className="text-ink">BCA 123 456 7890</strong> a.n. <strong className="text-ink">PT Campose Indonesia</strong></p>
-              <p className="mt-1">Pastikan nominal sesuai total tagihan. Konfirmasi pembayaran melalui halaman pembayaran atau hubungi CS.</p>
-            </div>
-            {bk.paidAt && (
-              <p className="mt-3 text-emerald-600 font-semibold text-sm">
+          {bk.paidAt && (
+            <div className="mx-6 md:mx-10 border-t border-dashed border-slate-300 py-4">
+              <p className="text-emerald-600 font-semibold text-sm">
                 ✓ Dibayar pada {fmtDate(bk.paidAt)}
               </p>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* ── FOOTER — always visible, formal invoice footer ──── */}
           <div className="bg-slate-50 px-6 md:px-10 py-4 text-center text-xs text-slate-400 border-t border-slate-100">
@@ -357,7 +348,7 @@ export function InvoicePage() {
               onClick={() => navigate(`/pembayaran?code=${code}${token ? `&token=${encodeURIComponent(token)}` : ''}`)}
               className="btn btn-primary !h-14 md:flex-1 text-base"
             >
-              Bayar Sekarang
+              Bayar DP 50% Sekarang
             </button>
           )}
           <button onClick={() => window.print()} className="btn btn-outline !h-14">

@@ -74,7 +74,7 @@ export function BookingNew() {
               Batal
             </Btn>
             <Btn type="submit" v="primary" full loading={loading} className="md:w-auto">
-              Simpan ke Database
+              Simpan
             </Btn>
           </div>
         </form>
@@ -353,6 +353,29 @@ export function Detail() {
       b.status !== 'dibatalkan',
   )
   const closed = b.status === 'dibatalkan' || b.status === 'selesai'
+  const [loadingRescheduleSlots, setLoadingRescheduleSlots] = useState(false)
+  const [rescheduleSlots, setRescheduleSlots] = useState<Array<{ start: string; available: boolean; reason?: string; availableUnits?: number }>>([])
+
+  useEffect(() => {
+    if (dlg !== 'jadwal' || !nd) return
+    let cancelled = false
+    setLoadingRescheduleSlots(true)
+    fetch(`${BASE_URL}/api/v1/availability/slots?date=${nd}&hours=${b.pkg}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data?.data?.slots) {
+          setRescheduleSlots(data.data.slots)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRescheduleSlots([])
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRescheduleSlots(false)
+      })
+    return () => { cancelled = true }
+  }, [dlg, nd, b.pkg])
+
   const close = () => { setDlg(null); setReason(''); setAdminNote('') }
   const wa = 'https://wa.me/' + b.wa.replace(/\D/g, '').replace(/^0/, '62');
 
@@ -394,23 +417,17 @@ export function Detail() {
             <div>
               <h3 className="font-bold text-purple-950 text-base">Customer Telah Mengunggah Bukti Pembayaran</h3>
               <p className="text-xs text-purple-800 mt-0.5">
-                Periksa bukti bayar di bawah, lalu klik <b>ACC / Konfirmasi Lunas</b> atau <b>Tolak Bukti</b>.
+                Periksa bukti bayar di bawah, lalu lakukan <b>ACC</b> pada Rincian Pembayaran atau <b>Tolak Bukti</b> di Tindakan Admin.
               </p>
             </div>
           </div>
-          <div className="flex gap-2 w-full md:w-auto">
-            {b.paymentProofUrl && (
+          {b.paymentProofUrl && (
+            <div className="flex gap-2 w-full md:w-auto">
               <Btn v="outline" onClick={() => setDlg('previewProof')}>
                 Lihat Foto Bukti
               </Btn>
-            )}
-            <Btn v="primary" icon="check" onClick={() => setDlg('konfirmasi')}>
-              ACC & Lunas
-            </Btn>
-            <Btn v="dangerOutline" icon="x" onClick={() => setDlg('reject')}>
-              Tolak
-            </Btn>
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -567,20 +584,11 @@ export function Detail() {
            <Card className="p-5">
              <h2 className="mb-3 font-semibold">Tindakan Admin</h2>
              <div className="flex flex-col gap-2">
-              {b.pay === 'Bukti Diunggah' ? (
-                <>
-                  {/* <Btn v="primary" icon="check" full onClick={() => setDlg('konfirmasi')}>
-                    ACC & Konfirmasi Lunas
-                  </Btn> */}
-                  <Btn v="dangerOutline" icon="x" full onClick={() => setDlg('reject')}>
-                    Tolak Bukti Pembayaran
-                  </Btn>
-                </>
-              ) : b.status === 'menunggu' ? (
-                <Btn v="primary" icon="check" full onClick={() => setDlg('konfirmasi')}>
-                  Tandai Lunas Manual
+              {b.pay === 'Bukti Diunggah' && (
+                <Btn v="dangerOutline" icon="x" full onClick={() => setDlg('reject')}>
+                  Tolak Bukti Pembayaran
                 </Btn>
-              ) : null}
+              )}
 
               {(b.status === 'terkonfirmasi' || b.status === 'reschedule') && (
                 <Btn v="primary" icon="check" full onClick={() => setDlg('selesai')}>
@@ -649,7 +657,7 @@ export function Detail() {
           <Input
             value={adminNote}
             onChange={(e) => setAdminNote(e.target.value)}
-            placeholder="Contoh: Bukti transfer via BCA telah diverifikasi"
+            placeholder="Contoh: Bukti transfer telah diverifikasi"
           />
         </Field>
       </Modal>
@@ -691,14 +699,6 @@ export function Detail() {
               alt="Bukti Transfer Penuh"
               className="max-h-[75vh] w-auto rounded-xl object-contain shadow-md"
             />
-            <div className="mt-4 flex gap-3 w-full justify-end">
-              <Btn v="primary" icon="check" onClick={() => { close(); setDlg('konfirmasi') }}>
-                ACC Pembayaran Ini
-              </Btn>
-              <Btn v="dangerOutline" icon="x" onClick={() => { close(); setDlg('reject') }}>
-                Tolak
-              </Btn>
-            </div>
           </div>
         </Modal>
       )}
@@ -732,12 +732,14 @@ export function Detail() {
         open={dlg === 'jadwal'}
         onClose={close}
         title="Ubah Jadwal Acara"
+        wide
         footer={
           <>
             <Btn full onClick={close}>Batal</Btn>
             <Btn
               v="primary"
               full
+              disabled={!nd || !nt || (rescheduleSlots.length > 0 && !rescheduleSlots.find((s) => s.start === nt)?.available)}
               onClick={async () => {
                 const h = Number(nt.slice(0, 2)) + b.pkg
                 await rescheduleBooking(b.inv, nd, nt, String(h).padStart(2, '0') + ':00')
@@ -749,13 +751,62 @@ export function Detail() {
           </>
         }
       >
-        <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-4">
           <Field label="Tanggal baru">
             <Input type="date" value={nd} onChange={(e) => setNd(e.target.value)} />
           </Field>
-          <Field label="Jam mulai">
-            <Input type="time" value={nt} onChange={(e) => setNt(e.target.value)} />
-          </Field>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600">
+                Pilih Jam Mulai (Durasi {b.pkg} Jam)
+              </span>
+              {nt && (
+                <span className="text-xs font-bold text-brand">
+                  {nt} – {String(Number(nt.slice(0, 2)) + b.pkg).padStart(2, '0')}:00 WIB
+                </span>
+              )}
+            </div>
+
+            {loadingRescheduleSlots ? (
+              <div className="py-6 text-center text-xs text-slate-400">Memuat ketersediaan jadwal...</div>
+            ) : rescheduleSlots.length > 0 ? (
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                {rescheduleSlots.map((s) => {
+                  const selected = nt === s.start
+                  const isOneLeft = s.available && s.availableUnits === 1
+                  return (
+                    <button
+                      key={s.start}
+                      type="button"
+                      disabled={!s.available}
+                      title={s.available ? (isOneLeft ? 'Sisa 1 unit (ada 1 booking lain)' : 'Tersedia') : (s.reason || 'Tidak tersedia')}
+                      onClick={() => setNt(s.start)}
+                      className={cx(
+                        'rounded-lg border px-2 py-2 text-xs font-semibold transition cursor-pointer',
+                        !s.available
+                          ? 'bg-slate-100 text-slate-400 border-slate-200 line-through cursor-not-allowed'
+                          : selected
+                            ? 'bg-brand text-white border-brand shadow-sm'
+                            : isOneLeft
+                              ? 'bg-amber-50 text-amber-900 border-amber-300 hover:border-amber-500'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-brand hover:text-brand',
+                      )}
+                    >
+                      {s.start}
+                      {isOneLeft && !selected && (
+                        <span className="block text-[9px] font-normal text-amber-700">Sisa 1</span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <Field label="Jam mulai">
+                <Input type="time" value={nt} onChange={(e) => setNt(e.target.value)} />
+              </Field>
+            )}
+          </div>
         </div>
       </Modal>
 
