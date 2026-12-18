@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Logo, SilkWaves } from '@/components/Brand'
 import { Icon } from '@/components/Icon'
 import { GFORM, WA } from '@/data/config'
-import { Booking } from '@/features/booking/booking-state'
 import { col } from '@/lib/image'
 import { Link } from '@/lib/router'
 
@@ -23,6 +22,49 @@ const TILES = [
 const CATS = ['Semua', 'Wedding', 'Corporate', 'Campus', 'School', 'Birthday', 'Festival']
 
 const ROTS = [-3, 1.5, -1, 2.5, -2, 1, -1.5, 3, -0.5, 2, -2.5, 1]
+
+const SERVICES = [
+  {
+    icon: 'pin',
+    eyebrow: 'Self-Service · Lekha Cafe',
+    title: 'Photobox',
+    desc: 'Photobox self-service di lokasi mitra kami. Foto, cetak, langsung bawa pulang.',
+    highlight: 'Tersedia voucher promo mitra',
+    cta: 'Lihat Lokasi & Promo',
+    to: '/photobox',
+    featured: false,
+  },
+  {
+    icon: 'camera',
+    eyebrow: 'Durasi 2 / 4 / 8 Jam',
+    title: 'Photobooth',
+    desc: 'Sewa untuk wedding, kampus, kantor, hingga aktivasi brand. Cetak tanpa batas + hasil digital instan.',
+    highlight: 'Frame custom gratis',
+    cta: 'Booking Photobooth',
+    to: '/booking-photobooth',
+    featured: true,
+  },
+  {
+    icon: 'pen',
+    eyebrow: 'Design Your Photostrip',
+    title: 'Custom Frame',
+    desc: 'Rancang photostrip impianmu sendiri. Pilih tema, warna, layout foto, lalu tambahkan nama acara atau logo.',
+    highlight: 'Gratis tanpa biaya desain',
+    cta: 'Buat Desain',
+    href: GFORM,
+    featured: false,
+  },
+  {
+    icon: 'video',
+    eyebrow: 'Dokumentasi Event',
+    title: 'Photo-Videography',
+    desc: 'Dokumentasi foto dan video profesional untuk mengabadikan setiap momen di acaramu.',
+    highlight: 'Tim profesional & hasil siap bagikan',
+    cta: 'Tanya via WhatsApp',
+    href: WA,
+    featured: false,
+  },
+] as const
 
 const REVIEWS = [
   ['Rina Anggraini', 'Booth-nya seru banget! Tamu pernikahan kami antre terus dan hasil cetaknya bagus.'],
@@ -139,59 +181,37 @@ export function HomePage() {
         </div>
       )}
 
-      {/* OCCASION — chip strip */}
-      <section className="py-8 md:py-12 bg-[#f3f8fe]">
-        <div className="max-w-[1280px] mx-auto px-5 md:px-8 text-center">
-          <p className="eyebrow">Perfect for Every Occasion</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2 md:gap-3">
-            {['Pernikahan', 'Acara Keluarga', 'Perayaan Privat', 'Sekolah & Reuni', 'Corporate & Brand Activation', 'Festival', 'Ulang Tahun', 'Acara Kampus'].map((t) => (
-              <span key={t} className="px-4 py-2 rounded-full bg-white border border-brand/20 text-sm font-medium text-ink/80 shadow-sm">
-                {t}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* LAYANAN */}
-      <section id="layanan" className="py-12 md:py-24">
+      <section id="layanan" className="py-14 md:py-24">
         <div className="max-w-[1280px] mx-auto px-5 md:px-8">
-          <div className="text-center"><p className="eyebrow">Layanan</p><h2 className="mt-3 text-2xl md:text-4xl font-extrabold uppercase">Pilih Booth <span className="text-royal">Favoritmu</span></h2></div>
-          <div className="mt-8 md:mt-12 grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6 items-stretch">
-            {/* Photobox */}
-            <div className="rounded-2xl md:rounded-3xl p-6 md:p-7 flex flex-col text-white bg-[#1A76D2]">
-              <Icon n="pin" s={34} />
-              <h3 className="mt-6 text-2xl font-bold uppercase tracking-wide">Photobox</h3>
-              <p className="mt-2 text-white/95 text-sm leading-relaxed">Photobox self-service di lokasi mitra kami. Foto, cetak, langsung bawa pulang.</p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold"><span className="px-3 py-1.5 rounded-full bg-white text-brand">Lekha Cafe</span></div>
-              <p className="mt-4 text-sm flex-1 flex gap-2 items-start text-white/95"><Icon n="gift" s={18} className="shrink-0 mt-0.5" /> Dapatkan voucher dari promo mitra.</p>
-              <Link to="/photobox" className="btn mt-6 !h-11 bg-white !text-brand hover:bg-[#eaf3fc]">Lihat Lokasi & Promo</Link>
-            </div>
-            {/* Photobooth */}
-            <div className="rounded-2xl md:rounded-3xl p-6 md:p-7 flex flex-col text-white bg-[#FF5FBF]">
-              <Icon n="camera" s={34} />
-              <h3 className="mt-6 text-2xl font-bold uppercase tracking-wide">Photobooth</h3>
-              <p className="mt-2 text-white/95 text-sm leading-relaxed flex-1">Sewa photobooth untuk acaramu: wedding, kampus, kantor, aktivasi brand. Pilih durasi 2, 4, atau 8 jam. Cetak tanpa batas + hasil digital instan.</p>
-              <Link to="/booking-photobooth" className="btn mt-6 !h-11 bg-white !text-[#E0359F] hover:bg-[#fff0fa]">Booking Photobooth</Link>
-            </div>
-            {/* Custom Frame */}
-            <div className="rounded-2xl md:rounded-3xl p-6 md:p-7 flex flex-col text-white bg-[#C26AE8]">
-              <Icon n="pen" s={34} />
-              <h3 className="mt-6 text-2xl font-bold uppercase tracking-wide">Custom Frame</h3>
-              <p className="mt-2 font-bold text-lg leading-snug">Design Your Photostrip (Free!)</p>
-              <p className="mt-2 text-white/95 text-sm leading-relaxed">Rancang photostrip impianmu sendiri, gratis! Pilih tema dan warna, atur layout foto, lalu tambahkan nama acara atau logo biar tiap cetakan jadi kenangan yang personal.</p>
-              {/* <ul className="mt-4 mb-1 space-y-2 text-sm flex-1">
-                {['Gratis, tanpa biaya desain', 'Tema, warna, dan layout bebas', 'Bisa tambah logo & teks acara'].map((t) => <li key={t} className="flex items-center gap-2"><span className="w-5 h-5 rounded-full bg-white/25 grid place-items-center shrink-0"><Icon n="check" s={12} /></span>{t}</li>)}
-              </ul> */}
-              <a href={GFORM} target="_blank" rel="noreferrer" className="btn mt-6 !h-11 bg-white !text-[#9a3fc7] hover:bg-[#f7ecfd]">Buat Desain</a>
-            </div>
-            {/* Photo-Videography */}
-            <div className="rounded-2xl md:rounded-3xl p-6 md:p-7 flex flex-col text-white bg-[#FF5A5A]">
-              <Icon n="video" s={34} />
-              <h3 className="mt-6 text-2xl font-bold uppercase tracking-wide">Photo-Videography</h3>
-              <p className="mt-2 text-white/95 text-sm leading-relaxed flex-1">Dokumentasi foto dan video profesional untuk eventmu.</p>
-              <a href={WA} target="_blank" rel="noreferrer" className="btn mt-6 !h-11 bg-white !text-[#d93a3a] hover:bg-[#fff0f0]">Tanya via WhatsApp</a>
-            </div>
+          <div className="text-center">
+            <p className="eyebrow">Layanan</p>
+            <h2 className="mt-3 text-2xl md:text-4xl font-extrabold uppercase">Pilih Booth <span className="text-royal">Favoritmu</span></h2>
+          </div>
+          <div className="mt-10 md:mt-14 grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-7">
+            {SERVICES.map((s) => {
+              const btnClass = 'btn btn-outline rounded-full !h-11 !px-6 text-sm inline-flex items-center gap-2 hover:bg-brand hover:text-white transition-colors'
+              return (
+                <div key={s.title} className="rounded-2xl md:rounded-3xl bg-[#F7FAFF] border border-brand/15 p-6 md:p-8 flex items-start gap-5 md:gap-6">
+                  <div className="w-14 h-14 rounded-2xl bg-brand/10 text-brand grid place-items-center shrink-0">
+                    <Icon n={s.icon} s={26} />
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col h-full">
+                    <p className="text-xs font-bold uppercase tracking-[.15em] text-brand">{s.eyebrow}</p>
+                    <h3 className="mt-1.5 text-xl md:text-2xl font-extrabold text-ink">{s.title}</h3>
+                    <p className="mt-2 text-sm text-ink/65 leading-relaxed flex-1">{s.desc}</p>
+                    <p className="mt-3 text-sm font-semibold text-brand">{s.highlight}</p>
+                    <div className="mt-5 pt-5 border-t border-dashed border-brand/20">
+                      {'to' in s ? (
+                        <Link to={s.to} className={btnClass}>{s.cta} →</Link>
+                      ) : (
+                        <a href={s.href} target="_blank" rel="noreferrer" className={btnClass}>{s.cta} →</a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
       </section>
