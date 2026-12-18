@@ -1,98 +1,103 @@
-# intent_model/ (dikerjakan terpisah)
+# Campose Intent Classification
 
-Folder ini sengaja **dikosongkan**. Isinya dibuat oleh yang mengerjakan model intent,
-lalu disambungkan ke `ai-service` lewat kontrak di bawah.
+Model klasifikasi intent untuk mengidentifikasi maksud pesan pengguna
+pada sistem chatbot Campose.
 
-## Yang harus dibuat di folder ini
+## Model Architecture
 
-```
-intent_model/
-├── __init__.py
-├── dataset/
-│   └── intents.jsonl      # contoh kalimat user per label intent (train/eval)
-├── artifacts/             # model/vectorizer/embedding hasil training (jangan di-commit)
-├── train.py               # melatih + mengevaluasi model
-└── classifier.py          # inference: predict(text) -> (label, confidence)
-```
+Model menggunakan kombinasi:
+- Word-level TF-IDF
+- Character-level TF-IDF
+- SGD Classifier dengan loss log_loss
 
-## Kontrak yang WAJIB dipenuhi
+## Dataset
 
-`classifier.py` harus punya class dengan method:
+Dataset terdiri dari 2.200 data teks dengan 11 kelas intent.
+Setiap kelas memiliki 200 data.
 
-```python
-def predict(self, text: str) -> tuple[str, float]:
-    """Return (label_intent, confidence 0.0-1.0)."""
-```
+Pembagian dataset:
+- Training: 1.540 data (70%)
+- Validation: 330 data (15%)
+- Testing: 330 data (15%)
 
-Contoh kerangka:
+## Intent Labels
 
-```python
-# intent_model/classifier.py
-from typing import Tuple
+1. booking
+2. harga_paket
+3. info_layanan
+4. kebijakan
+5. keluhan
+6. kemitraan
+7. lokasi_operasional
+8. out_of_domain
+9. pembayaran
+10. tanya_jadwal
+11. template_frame
 
-class IntentClassifier:
-    def __init__(self):
-        # load model dari intent_model/artifacts/
-        ...
+## Evaluation
 
-    def predict(self, text: str) -> Tuple[str, float]:
-        ...
-        return "harga_paket", 0.93
-```
+Final test results:
 
-## Daftar label intent (harus persis sama dengan `config/intent_routing.json`)
+| Metric | Score |
+|---|---:|
+| Accuracy | 85.15% |
+| Precision (Macro) | 85.33% |
+| Recall (Macro) | 85.15% |
+| Macro F1 | 85.02% |
 
-| Label | Sumber data |
-|---|---|
-| `profil_layanan` | RAG |
-| `fasilitas_desain_faq` | RAG |
-| `harga_paket` | DB + RAG |
-| `cek_jadwal` | DB + RAG |
-| `promo_voucher` | DB + RAG |
-| `aturan_booking_refund` | RAG |
-| `lokasi_operasional` | DB + RAG |
-| `kemitraan` | RAG |
-| `ulasan_pelanggan` | DB |
-| `komplain_eskalasi` | Eskalasi ke admin |
-| `out_of_scope` | Ditolak sopan |
+## Installation
 
-Kalau label ditambah/diubah, sesuaikan juga `config/intent_routing.json`.
-
-## Format dataset (`dataset/intents.jsonl`)
-
-Satu baris satu contoh:
-
-```json
-{"text": "kak paket photobooth event berapa ya?", "intent": "harga_paket"}
-{"text": "tanggal 20 masih kosong gak?", "intent": "cek_jadwal"}
+```bash
+pip install -r requirements.txt
 ```
 
-Tips: sertakan bahasa gaul/singkatan (misal "kak", "brp", "gmn"), minimal beberapa
-puluh contoh per label, dan buat contoh `out_of_scope` yang cukup banyak.
-
-## Cara menyambungkan ke ai-service
-
-**Opsi 1: inject langsung di Python** (`api/routes.py`):
+## Usage
 
 ```python
 from intent_model.classifier import IntentClassifier
 
-chat_service = ChatService(intent_predictor=IntentClassifier())
+classifier = IntentClassifier()
+
+result = classifier.predict(
+    "Saya mau booking photobooth"
+)
+
+print(result)
 ```
 
-**Opsi 2: lewat backend.** Backend memanggil intent_model lebih dulu, lalu mengirim
-hasilnya di body `POST /api/v1/chat`:
+Example output:
 
-```json
-{ "message": "harga paket berapa?", "intent": "harga_paket", "confidence": 0.93 }
+```python
+{
+    "intent": "booking",
+    "confidence": 0.89
+}
 ```
 
-Jika `intent` dikirim, ai-service memakai nilai itu dan melewati prediktor internal.
+## Training
 
-## Catatan
+Run:
 
-- Selama folder ini kosong, ai-service memakai `DummyIntentPredictor` (keyword sederhana) di
-  `services/router.py`. Hanya untuk testing, bukan produksi.
-- Jika `confidence` < `INTENT_CONFIDENCE_THRESHOLD` (default 0.65), router otomatis
-  fallback ke pencarian RAG di seluruh dokumen.
-- Hapus `artifacts/` dari git (sudah ada di `.gitignore`).
+```bash
+python train.py
+```
+
+The trained model and evaluation artifacts are saved
+inside the artifacts directory.
+
+## Project Structure
+
+```text
+intent_model/
+├── artifacts/
+│   ├── intent_classifier.joblib
+│   ├── metadata.json
+│   └── metrics.json
+├── dataset/
+│   └── intents.jsonl
+├── __init__.py
+├── classifier.py
+├── train.py
+├── requirements.txt
+└── README.md
+```
