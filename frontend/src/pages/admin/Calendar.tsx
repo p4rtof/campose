@@ -440,7 +440,7 @@ export default function Calendar() {
                   }
                 }}
               >
-                Simpan ke Database
+                Simpan
               </Btn>
             </>
           ) : (

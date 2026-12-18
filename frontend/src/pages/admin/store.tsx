@@ -7,7 +7,7 @@ export const BASE_URL = import.meta.env.VITE_API_URL;
 export const API = `${BASE_URL}/api/v1/admin`
 
 export type Status = 'menunggu' | 'terkonfirmasi' | 'dibatalkan' | 'selesai' | 'reschedule'
-export type PayStatus = 'Menunggu' | 'Bukti Diunggah' | 'Lunas' | 'Ditolak' | 'Kedaluwarsa' | 'Gagal'
+export type PayStatus = 'Menunggu' | 'Bukti Diunggah' | 'DP 50%' | 'Lunas' | 'Ditolak' | 'Kedaluwarsa' | 'Gagal'
 
 export type BookingAddonItem = {
   id?: number
@@ -122,6 +122,7 @@ export const Badge = ({ s }: { s: Status }) => {
 export const PAYCHIP: Record<PayStatus, string> = {
   Menunggu: 'bg-amber-100 text-amber-800',
   'Bukti Diunggah': 'bg-purple-100 text-purple-800 ring-2 ring-purple-300 animate-pulse',
+  'DP 50%': 'bg-sky-100 text-sky-800 ring-1 ring-sky-300',
   Lunas: 'bg-emerald-100 text-emerald-800',
   Ditolak: 'bg-red-200 text-red-800',
   Kedaluwarsa: 'bg-slate-200 text-slate-700',
@@ -135,11 +136,13 @@ export const TABS = [['paket', 'Paket & Harga'], ['add-on', 'Add On'], ['syarat'
 
 // Helper transform backend booking DB record -> frontend UI Booking object
 function mapDbBooking(raw: any): Booking {
-  // Prioritas: payment dengan bukti upload (MENUNGGU_KONFIRMASI/PAID) > payment terbaru
-  const latestPay = raw.payments?.find((p: any) => p.paymentProofUrl) 
-    || raw.payments?.find((p: any) => p.status === 'MENUNGGU_KONFIRMASI') 
-    || raw.payments?.find((p: any) => p.status === 'PAID')
-    || raw.payments?.[raw.payments.length - 1] // fallback: payment terakhir
+  // Prioritas: payment yang sedang menunggu konfirmasi & punya bukti > payment terbaru dengan bukti > fallback
+  const paymentsList = Array.isArray(raw.payments) ? raw.payments : []
+  const latestPay = paymentsList.find((p: any) => p.status === 'MENUNGGU_KONFIRMASI' && p.paymentProofUrl)
+    || [...paymentsList].reverse().find((p: any) => p.paymentProofUrl)
+    || paymentsList.find((p: any) => p.status === 'MENUNGGU_KONFIRMASI')
+    || paymentsList.find((p: any) => p.status === 'PAID')
+    || paymentsList[paymentsList.length - 1]
   const payStatusMap: Record<string, PayStatus> = {
     PENDING: 'Menunggu',
     MENUNGGU_KONFIRMASI: 'Bukti Diunggah',
@@ -187,7 +190,14 @@ function mapDbBooking(raw: any): Booking {
     voucher: raw.voucherCode || undefined,
     status: statusMap[raw.status] || 'menunggu',
     method: latestPay?.method === 'QRIS' ? 'QRIS Dinamis' : 'Transfer Bank',
-    pay: latestPay ? (payStatusMap[latestPay.status] || 'Menunggu') : 'Menunggu',
+    pay: (() => {
+      const pelunasan = paymentsList.find((p: any) => p.type === 'PELUNASAN')
+      const dp = paymentsList.find((p: any) => p.type === 'DP')
+      if (pelunasan?.status === 'PAID') return 'Lunas'
+      if (paymentsList.some((p: any) => p.status === 'MENUNGGU_KONFIRMASI')) return 'Bukti Diunggah'
+      if (dp?.status === 'PAID') return 'DP 50%'
+      return latestPay ? (payStatusMap[latestPay.status] || 'Menunggu') : 'Menunggu'
+    })(),
     paidAt: latestPay?.paidAt ? new Date(latestPay.paidAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : undefined,
     paymentProofUrl: latestPay?.paymentProofUrl || undefined,
     paymentId: latestPay?.id,

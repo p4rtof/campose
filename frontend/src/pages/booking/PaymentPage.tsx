@@ -34,8 +34,10 @@ export function PaymentPage() {
   const activeType = activePayment?.type as PaymentType || 'DP'
   const isDP = activeType === 'DP'
   
-  const deadlineSeconds = isDP && booking?.dpDeadline
-    ? Math.max(0, Math.floor((new Date(booking.dpDeadline).getTime() - Date.now()) / 1000))
+  const deadlineSeconds = isDP
+    ? (booking?.dpDeadline
+        ? Math.max(0, Math.floor((new Date(booking.dpDeadline).getTime() - Date.now()) / 1000))
+        : 15 * 60)
     : 24 * 3600 - 60
   const cd = useCountdown(deadlineSeconds)
 

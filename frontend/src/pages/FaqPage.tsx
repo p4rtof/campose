@@ -8,7 +8,7 @@ const FAQS = [
   ['Berapa lama durasi sewa?', 'Tersedia paket 2, 4, dan 8 jam. Butuh durasi lain? Hubungi kami via WhatsApp untuk paket custom.'],
   ['Apakah cetak foto benar-benar unlimited?', 'Ya, cetak foto tanpa batas selama sesi berlangsung.'],
   ['Bagaimana cara memakai voucher?', 'Voucher Photobox didapat dari promo mitra, misalnya belanja Rp200 ribu di Lekha Cafe. Cek periode dan syaratnya di halaman Lokasi & Promo Photobox, lalu tunjukkan ke kasir Lekha Cafe.'],
-  ['Metode pembayaran apa saja yang tersedia?', 'QRIS dinamis dan transfer Virtual Account BCA, BNI, BRI, dan Mandiri.'],
+  ['Metode pembayaran apa saja yang tersedia?', 'QRIS '],
   ['Apakah ada biaya transport?', 'Gratis untuk area Jabodetabek. Di luar area akan dihitung setelah konfirmasi.'],
   ['Bagaimana jika ingin reschedule?', 'Hubungi CS minimal 7 hari sebelum event, jadwal bisa dipindah sesuai ketersediaan.'],
   ['Kapan hasil digital bisa diakses?', 'Foto digital dan GIF bisa diakses langsung via link setelah sesi berlangsung.'],

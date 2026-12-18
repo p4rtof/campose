@@ -40,8 +40,11 @@ export async function createBooking(input: BookingBody, isAdminOverrideH7 = fals
   return prisma.$transaction(
     async (tx) => {
       const busy = await busyRanges(input.eventDate, tx)
-      if (!isFree(start, q.pkg.hours, busy)) {
-        throw new AppError(409, 'SLOT_TAKEN', 'Jam yang dipilih sudah dibooking. Pilih jam lain.')
+      const overlappingCount = busy.filter(
+        (b) => start < b.end + 1 && start + q.pkg.hours > b.start - 1,
+      ).length
+      if (overlappingCount >= 2) {
+        throw new AppError(409, 'SLOT_TAKEN', 'Kapasitas pada jam tersebut sudah penuh (2 unit terpakai). Silakan pilih jam lain.')
       }
       const override = await tx.availability.findUnique({ where: { date: dayRange(input.eventDate) } })
       if (override?.status === 'PENUH') throw new AppError(409, 'SLOT_TAKEN', 'Tanggal tersebut sudah penuh.')

@@ -141,9 +141,8 @@ export async function confirmPayment(paymentId: string, adminNote?: string, emit
     return { paid, booking }
   })
 
-  // Kirim email konfirmasi ke customer secara asynchronous
-  // Untuk DP, kirim email khusus; untuk pelunasan, kirim email konfirmasi lengkap
-  if (isPelunasan) {
+  // Kirim email konfirmasi ke customer secara asynchronous (baik DP maupun Pelunasan)
+  if (isDP || isPelunasan) {
     sendBookingConfirmedEmail({
       code: result.booking.code,
       customerName: result.booking.customerName,
@@ -156,6 +155,8 @@ export async function confirmPayment(paymentId: string, adminNote?: string, emit
       eventName: result.booking.eventName,
       eventType: result.booking.eventType,
       total: result.booking.total,
+      paymentType: isDP ? 'DP' : 'PELUNASAN',
+      paidAmount: result.paid.amount,
       package: result.booking.package,
       addons: result.booking.addons as any,
       adminNote,

@@ -9,7 +9,7 @@ import { checkVoucher, quote } from '../services/pricing.service.js'
 import { freeSlots, monthStatus } from '../services/availability.service.js'
 import { createBooking, getBooking } from '../services/booking.service.js'
 import { handleChat } from '../services/chat.service.js'
-import { uploadMiddleware } from '../lib/upload.js'
+import { uploadMiddleware, uploadProofToSupabase } from '../lib/upload.js'
 import { signBookingToken, verifyBookingToken } from '../lib/jwt.js'
 import {
   createOrGetPayment,
@@ -192,7 +192,7 @@ routes.post('/payments/:id/upload-proof', wrap(async (req, _res, next) => {
   })
 }, wrap(async (req, res) => {
   if (!req.file) throw new AppError(400, 'NO_FILE', 'File bukti pembayaran wajib diunggah')
-  const proofUrl = `/uploads/payment-proofs/${req.file.filename}`
+  const proofUrl = await uploadProofToSupabase(req.file, req.params.id)
   const io = (req as any).app.get('io')
   const emit = io ? (event: string, data: any) => io.to('admins').emit(event, data) : undefined
   const result = await uploadPaymentProof(req.params.id, proofUrl, emit)

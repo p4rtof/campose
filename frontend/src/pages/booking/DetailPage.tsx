@@ -58,6 +58,8 @@ export function DetailPage() {
   const [slide, setSlide] = useState(0)
   const [sheet, setSheet] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const [waConfirmed, setWaConfirmed] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [voucherInput, setVoucherInput] = useState('')
   const [voucherMsg, setVoucherMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -367,7 +369,8 @@ export function DetailPage() {
 
    const handleBookingSubmit = async () => {
      if (!validate() || loading) return
-     setLoading(true)
+     setSubmitError('')
+    setLoading(true)
 
     const cleanWa = b.wa.replace(/[\s-]/g, '')
     const cleanTime = b.time ? (b.time.length === 4 ? `0${b.time}` : b.time) : ''
@@ -419,13 +422,13 @@ export function DetailPage() {
         const tokenQuery = bkToken ? `&token=${encodeURIComponent(bkToken)}` : ''
         navigate(`/invoice?code=${result.data.code}${tokenQuery}`)
       } else {
-        alert(result.error?.message || result.message || 'Gagal membuat booking. Jam mungkin baru saja dipesan oleh orang lain.')
+        setSubmitError(result.error?.message || result.message || 'Gagal membuat booking. Jam mungkin baru saja dipesan oleh orang lain.')
         // Refresh ketersediaan
         if (b.day) fetchSlotsForDate(selectedYear, b.month, b.day, p?.hours || 2)
       }
     } catch (err) {
       console.error(err)
-      alert('Terjadi kesalahan koneksi ke server.')
+      setSubmitError('Terjadi kesalahan koneksi ke server.')
     } finally {
       setLoading(false)
     }
@@ -497,7 +500,7 @@ export function DetailPage() {
         {/* Form Pilihan Tanggal & Jam */}
         <div className="mt-8 md:mt-10 space-y-6 md:space-y-8">
           <p className="text-sm text-ink/70"><span className="text-coral font-bold">*</span> wajib diisi</p>
-          <Section n={1} t="Pilih Tanggal & Jam (Realtime Database)">
+          <Section n={1} t="Pilih Tanggal & Jam">
             <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-8 lg:gap-10">
               <div>
                 <div className="flex items-center justify-between mb-4">
@@ -544,7 +547,9 @@ export function DetailPage() {
                         className={`h-11 md:h-14 rounded-xl text-sm md:text-base font-semibold transition ${
                           on
                             ? '!bg-brand !text-white ring-4 ring-brand/30 shadow-md font-bold'
-                            : STAT[st].cls
+                            : st === 'dibooking'
+                              ? '!bg-amber-100 !text-amber-900 border border-amber-300 hover:!bg-amber-200 cursor-pointer'
+                              : STAT[st].cls
                         }`}
                       >
                         {d}
@@ -561,13 +566,13 @@ export function DetailPage() {
                           k === 'tersedia'
                             ? 'bg-brand'
                             : k === 'dibooking'
-                              ? 'bg-blue-300'
+                              ? 'bg-amber-400'
                               : k === 'penuh'
                                 ? 'bg-coral'
                                 : 'bg-[#c3c7d0]'
                         }`}
                       />
-                      {STAT[k].l}
+                      {k === 'dibooking' ? 'Sisa 1 Slot (Ada Booking)' : STAT[k].l}
                     </span>
                   ))}
                 </div>
@@ -605,14 +610,19 @@ export function DetailPage() {
                                 type="button"
                                 data-on={isSelected}
                                 disabled={!isAvailable}
-                                onClick={() => set({ time: s })}
+                                onClick={() => {
+                                  set({ time: s })
+                                  setWaConfirmed(false)
+                                }}
                                 title={isAvailable ? `Pilih jam ${s}` : slotCheck.reason || 'Tidak tersedia'}
                                 className={`chip !px-0 flex flex-col items-center justify-center h-12 transition ${
                                   !isAvailable
                                     ? '!bg-slate-100 !text-slate-400 !border-slate-200 line-through cursor-not-allowed opacity-50'
                                     : isSelected
                                       ? '!bg-brand !text-white !border-brand shadow-sm font-bold'
-                                      : 'hover:border-brand hover:text-brand'
+                                      : slotCheck.availableUnits === 1
+                                        ? '!bg-amber-50 !text-amber-900 !border-amber-300 hover:!border-amber-500'
+                                        : 'hover:border-brand hover:text-brand'
                                 }`}
                               >
                                 <span className="text-sm font-semibold">{s}</span>
@@ -621,8 +631,32 @@ export function DetailPage() {
                           })}
                         </div>
                         {b.time && slotsAvailability[b.time]?.availableUnits === 1 && (
-                          <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm">
-                            <b>⚠️ Tersisa 1 Unit</b> — Mohon konfirmasi ketersediaan lokasi & operator via WhatsApp Admin sebelum melanjutkan pembayaran.
+                          <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm space-y-3">
+                            <div>
+                              <b>⚠️ Tersisa 1 Slot</b> — Pada jam ini sudah ada 1 pesanan lain. Mohon konfirmasi ke Admin via WhatsApp terlebih dahulu untuk memastikan lokasi & operator memungkinkan untuk 2 acara bersamaan.
+                            </div>
+                            <a
+                              href={`https://wa.me/6282124778747?text=${encodeURIComponent(
+                                `Halo Admin Campose, saya ingin menanyakan ketersediaan slot untuk tanggal ${b.day} ${MONTHS[b.month - 1]} ${selectedYear} jam ${b.time}–${endTime(b.time, p?.hours || 2)} WIB${b.lokasi ? ` di lokasi ${b.lokasi}` : ''}. Apakah memungkinkan untuk 2 acara bersamaan di jam tersebut?`
+                              )}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition"
+                            >
+                              <Icon n="chat" s={15} />
+                              Konfirmasi Ketersediaan via WhatsApp Admin
+                            </a>
+                            <label className="flex items-start gap-2.5 pt-2 border-t border-amber-200/80 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={waConfirmed}
+                                onChange={(e) => setWaConfirmed(e.target.checked)}
+                                className="mt-0.5 size-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                              />
+                              <span className="text-xs font-medium text-amber-950">
+                                Saya sudah konfirmasi via WhatsApp dan Admin menyetujui ketersediaan slot ini.
+                              </span>
+                            </label>
                           </div>
                         )}
                       </>
@@ -768,7 +802,14 @@ export function DetailPage() {
               Saya menyetujui syarat dan ketentuan yang berlaku
             </label>
             {errors.agree && <p className="mt-2 text-sm text-red-600 font-bold">{errors.agree}</p>}
-            <button disabled={loading || !b.agree} onClick={handleBookingSubmit} className="hidden md:flex btn btn-primary w-full mt-6 !h-16 text-lg justify-center items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+            {submitError && (
+              <div className="mt-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                <span className="mt-0.5 shrink-0 font-bold">⚠️</span>
+                <div className="flex-1">{submitError}</div>
+                <button type="button" onClick={() => setSubmitError('')} className="text-red-500 hover:text-red-700 font-bold cursor-pointer">✕</button>
+              </div>
+            )}
+            <button disabled={loading || !b.agree || (Boolean(b.time) && slotsAvailability[b.time!]?.availableUnits === 1 && !waConfirmed)} onClick={handleBookingSubmit} className="hidden md:flex btn btn-primary w-full mt-6 !h-16 text-lg justify-center items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
               {loading ? 'Memproses...' : 'Booking Sekarang'}
             </button>
             {Object.keys(errors).length > 0 && <p className="hidden md:block mt-3 text-xs text-red-600 text-center font-semibold">Mohon perbaiki kesalahan di atas sebelum melanjutkan.</p>}
