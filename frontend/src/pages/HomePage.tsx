@@ -21,12 +21,9 @@ const TILES = [
   { c: 'Festival', n: 'Pensi Sekolah', l: 'Bandung', y: 2026, r: [273, 440, 305, 211] },
 ]
 const CATS = ['Semua', 'Wedding', 'Corporate', 'Campus', 'School', 'Birthday', 'Festival']
-const OCC = [
-  ['heart', 'Pernikahan', 'Abadikan hari bahagia bersama semua tamu.'], ['users', 'Acara Keluarga', 'Foto bareng keluarga besar, tanpa antre.'],
-  ['gift', 'Perayaan Privat', 'Syukuran, lamaran, dan pesta kecil.'], ['book', 'Sekolah & Reuni', 'Wisuda, class meeting, hingga reuni akbar.'],
-  ['case', 'Corporate & Brand Activation', 'Booth bermerek untuk branding acara.'], ['music', 'Festival', 'Antrean ramai tetap lancar, cetak instan.'],
-  ['star', 'Ulang Tahun', 'Props seru untuk pesta yang tak terlupakan.'], ['award', 'Acara Kampus', 'Dies natalis, orientasi, dan konser kampus.'],
-]
+
+const ROTS = [-3, 1.5, -1, 2.5, -2, 1, -1.5, 3, -0.5, 2, -2.5, 1]
+
 const REVIEWS = [
   ['Rina Anggraini', 'Booth-nya seru banget! Tamu pernikahan kami antre terus dan hasil cetaknya bagus.'],
   ['Dimas Pratama', 'Tim ramah dan on time. Template sesuai brand kantor, hasilnya rapi.'],
@@ -99,15 +96,31 @@ export function HomePage() {
           <div className="mt-8 flex justify-center gap-3 flex-wrap" role="tablist">
             {CATS.map((c) => <button key={c} className="chip" data-on={cat === c} onClick={() => setCat(c)}>{c}</button>)}
           </div>
-          <div className="mt-8 md:mt-10 columns-2 md:columns-3 gap-3 md:gap-5">
+          <div className="mt-10 md:mt-14 flex flex-wrap justify-center gap-6 md:gap-8">
             {shown.map((t, i) => (
-              <figure key={cat + i} className="pop relative mb-3 md:mb-5 break-inside-avoid rounded-2xl md:rounded-3xl overflow-hidden group bg-[#F3F6FB] cursor-pointer" onClick={() => setSel(t)} style={{ animationDelay: `${i * 40}ms` }}>
-                <div className="grayscale group-hover:grayscale-0 group-hover:scale-105 transition duration-700 ease-out" style={col(...(t.r as [number, number, number, number]))} />
-                <div className="absolute inset-x-0 bottom-0 pt-14 md:pt-20 px-3 md:px-5 pb-3 md:pb-4 bg-gradient-to-t from-black/85 via-black/45 to-transparent text-white">
-                  <span className="inline-block text-xs font-semibold uppercase tracking-wider bg-brand px-2.5 py-0.5 rounded-full">{t.c}</span>
-                  <figcaption className="mt-1.5 text-xs md:text-sm font-semibold leading-snug">{t.n} - {t.l} - {t.y}</figcaption>
+              <figure
+                key={cat + i}
+                onClick={() => setSel(t)}
+                className="pop cursor-pointer bg-white shadow-xl hover:shadow-2xl hover:scale-[1.04] transition-all duration-300 ease-out"
+                style={{
+                  rotate: `${ROTS[i % ROTS.length]}deg`,
+                  animationDelay: `${i * 40}ms`,
+                  padding: '10px 10px 0 10px',
+                  width: 'clamp(140px, 28vw, 220px)',
+                  borderRadius: '4px',
+                }}
+              >
+                {/* foto */}
+                <div
+                  className="w-full grayscale group-hover:grayscale-0"
+                  style={{ ...col(...(t.r as [number, number, number, number])), aspectRatio: '4 / 5' }}
+                />
+                {/* stub biru */}
+                <div className="bg-brand mt-0 mx-[-10px] py-3 px-3 flex flex-col gap-0.5" style={{ marginBottom: 0 }}>
+                  <span className="text-white/70 text-[10px] font-bold uppercase tracking-widest">{t.c}</span>
+                  <figcaption className="text-white text-xs font-semibold leading-snug truncate">{t.n}</figcaption>
+                  <span className="text-white/60 text-[10px] leading-none">{t.l} · {t.y}</span>
                 </div>
-                <button onClick={() => setSel(t)} className="hidden md:block absolute top-4 right-4 h-10 px-4 rounded-full bg-white text-brand text-sm font-semibold shadow-lg opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus:opacity-100 transition">Lihat Detail</button>
               </figure>
             ))}
           </div>
@@ -126,18 +139,15 @@ export function HomePage() {
         </div>
       )}
 
-      {/* OCCASION */}
-      <section className="py-12 md:py-24 bg-[#f3f8fe]">
-        <div className="max-w-[1280px] mx-auto px-5 md:px-8">
-          <h2 className="text-center text-2xl md:text-4xl font-extrabold uppercase"><span className="text-royal">Perfect</span> for Every Occasion</h2>
-          <p className="text-center mt-3 text-ink/70">Apa pun acaranya, Campose siap bikin semua orang tersenyum.</p>
-          <div className="mt-8 md:mt-12 grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-6">
-            {OCC.map(([ic, t, d]) => (
-              <div key={t} className="card p-5 md:p-7 flex md:block items-center md:items-start gap-4 hover:-translate-y-1.5 transition duration-300">
-                <span className="w-14 h-14 shrink-0 rounded-2xl bg-brand text-white grid place-items-center"><Icon n={ic} s={26} /></span>
-                <div><h3 className="md:mt-5 font-bold text-base md:text-lg leading-snug">{t}</h3>
-                <p className="mt-1 md:mt-2 text-sm text-ink/65 leading-relaxed">{d}</p></div>
-              </div>
+      {/* OCCASION — chip strip */}
+      <section className="py-8 md:py-12 bg-[#f3f8fe]">
+        <div className="max-w-[1280px] mx-auto px-5 md:px-8 text-center">
+          <p className="eyebrow">Perfect for Every Occasion</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2 md:gap-3">
+            {['Pernikahan', 'Acara Keluarga', 'Perayaan Privat', 'Sekolah & Reuni', 'Corporate & Brand Activation', 'Festival', 'Ulang Tahun', 'Acara Kampus'].map((t) => (
+              <span key={t} className="px-4 py-2 rounded-full bg-white border border-brand/20 text-sm font-medium text-ink/80 shadow-sm">
+                {t}
+              </span>
             ))}
           </div>
         </div>
