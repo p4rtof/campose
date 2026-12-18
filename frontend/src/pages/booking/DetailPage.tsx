@@ -88,12 +88,19 @@ export function DetailPage() {
   const [blockedDates, setBlockedDates] = useState<Set<string>>(new Set())
 
   const selectedPkg = dbPackages.find((x) => x.id === b.pkg)
-  const addonsList: { id: number; name: string; price: number; unit?: string | null }[] = dbAddons.map((item) => ({
-    id: item.id,
-    name: item.name,
-    price: item.price,
-    unit: item.unit,
-  }))
+  const addonsList: { id: number; name: string; price: number; unit?: string | null }[] = dbAddons
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      unit: item.unit,
+    }))
+    .sort((a, b) => {
+      // "Tambah waktu" di paling atas
+      if (a.name.includes('Tambah waktu')) return -1
+      if (b.name.includes('Tambah waktu')) return 1
+      return 0
+    })
 
   let r: any = null
   try {
@@ -105,16 +112,29 @@ export function DetailPage() {
   const pkgPrice = selectedPkg?.price ?? 0
   const pkgTitle = selectedPkg?.name || '4 Jam'
   const pkgHours = selectedPkg?.hours ?? 4
-  const extraTimeAddon = addonsList.find((addon) => addon.name === 'Tambahan Waktu Photobooth')
+  
+  // Cari add-on waktu (pastikan pakai nama & harga yang benar)
+  const extraTimeAddon = addonsList.find((addon) => addon.name === 'Tambah waktu' && addon.price === 600000)
   const extraHours = extraTimeAddon && b.addons.includes(extraTimeAddon.id) ? b.qty[extraTimeAddon.id] ?? 1 : 0
   const serviceHours = pkgHours + extraHours
+  
+  // Hitung harga saat ini (tanpa discount) - untuk rekomendasi
+  const currentTotalRaw = pkgPrice + extraHours * 600000
+  
+  // Cari rekomendasi paket yang lebih hemat
   const recommendedPackage = extraTimeAddon && extraHours > 0
     ? [...dbPackages]
-        .filter((pkg) => pkg.hours > pkgHours && pkg.hours < serviceHours)
-        .sort((a, z) => z.hours - a.hours)[0]
+        .filter((pkg) => pkg.hours > pkgHours && pkg.hours <= serviceHours)
+        .map((pkg) => ({
+          pkg,
+          extra: serviceHours - pkg.hours,
+          total: pkg.price + (serviceHours - pkg.hours) * 600000
+        }))
+        .filter((opt) => opt.extra >= 0)
+        .sort((a, b) => a.total - b.total)[0]
     : undefined
-  const recommendedExtraHours = recommendedPackage ? serviceHours - recommendedPackage.hours : 0
-   const maxExtraHours = b.time ? Math.max(0, 21 - Number(b.time.slice(0, 2)) - pkgHours) : null
+  const recommendedExtraHours = recommendedPackage ? recommendedPackage.extra : 0
+  const maxExtraHours = b.time ? Math.max(0, 21 - Number(b.time.slice(0, 2)) - pkgHours) : null
   
   // Clamp extra hours when start time or package changes
   useEffect(() => {
@@ -771,16 +791,19 @@ export function DetailPage() {
               })}
             </div>
 
-            {recommendedPackage && recommendedExtraHours > 0 && (
+            {recommendedPackage && recommendedPackage.total < currentTotalRaw && (
               <div className="mt-4 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
                 <p className="font-bold text-amber-900">Rekomendasi durasi lebih praktis</p>
                 <p className="mt-1 text-sm text-amber-800">
-                  Untuk durasi {serviceHours} jam, pilih Paket {recommendedPackage.hours} Jam + {recommendedExtraHours} jam tambahan.
+                  Untuk durasi {serviceHours} jam, pilih Paket {recommendedPackage.pkg.hours} Jam + {recommendedExtraHours} jam tambahan.
+                </p>
+                <p className="text-xs text-amber-700 mt-1">
+                  Lebih hemat Rp{(currentTotalRaw - recommendedPackage.total).toLocaleString('id-ID')}
                 </p>
                 <button
                   type="button"
                   className="mt-3 rounded-xl bg-brand px-4 py-2 text-sm font-bold text-white"
-                  onClick={() => set({ pkg: recommendedPackage.id, qty: { ...b.qty, [extraTimeAddon!.id]: recommendedExtraHours } })}
+                  onClick={() => set({ pkg: recommendedPackage.pkg.id, qty: { ...b.qty, [extraTimeAddon!.id]: recommendedExtraHours } })}
                 >
                   Gunakan rekomendasi ini
                 </button>

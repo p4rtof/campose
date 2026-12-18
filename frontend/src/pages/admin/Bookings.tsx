@@ -487,9 +487,6 @@ export function Detail() {
             <h2 className="mb-1 font-semibold">Rincian Harga</h2>
             <dl className="divide-y divide-slate-100">
               <Row l={`Paket Photobooth ${b.pkg} Jam`} v={rp(pr.base)} />
-              {b.addons.map((a) => (
-                <Row key={a} l={`Add-on: ${a}`} v={rp(ADDONS[a] || 0)} />
-              ))}
               <Row
                 l="Voucher"
                 v={
@@ -502,10 +499,17 @@ export function Detail() {
                   )
                 }
               />
-               <div className="flex justify-between py-3">
-                 <dt className="font-semibold text-base">Total Tagihan</dt>
-                 <dd className="text-xl font-extrabold text-brand">{rp(pr.total)}</dd>
-               </div>
+              {b.addonItems && b.addonItems.length > 0 && (
+                <>
+                  {b.addonItems.map((a) => (
+                    <Row key={a.id} l={`${a.name}${a.qty > 1 ? ' ×' + a.qty : ''}`} v={rp(a.price * a.qty)} />
+                  ))}
+                </>
+              )}
+              <div className="flex justify-between py-3">
+                <dt className="font-semibold text-base">Total Tagihan</dt>
+                <dd className="text-xl font-extrabold text-brand">{rp(pr.total)}</dd>
+              </div>
              </dl>
            </Card>
          </div>

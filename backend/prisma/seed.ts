@@ -46,7 +46,6 @@ async function main() {
     { name: 'Seluruh file foto edit (Gdrive)', price: 10000 },
     { name: 'Tambah background', price: 30000 },
     { name: 'Tambah orang', price: 25000, unit: 'per orang' },
-    { name: 'Tambah waktu', price: 25000, unit: 'per 10 menit' },
     { name: 'Cetak 4R warna', price: 10000 },
     { name: 'Cetak 10RS/A4 warna', price: 25000 },
     { name: 'Figura 4R', price: 15000, unit: 'per pcs' },

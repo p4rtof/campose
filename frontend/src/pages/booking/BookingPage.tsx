@@ -223,73 +223,19 @@ export function BookingPage() {
         </div>
         <div className="mt-8 md:mt-12 card px-5 md:px-8 py-5 md:py-6 flex flex-col md:flex-row md:items-center justify-between gap-4 max-w-3xl mx-auto">
           <div>
-            {/* <p className="font-bold text-ink">
-              Butuh tambahan waktu? <span className="text-royal">Add-on Rp 600.000 / Jam</span>
+            <p className="font-bold text-ink">
+              Butuh costume tambahan? 
             </p>
             <p className="text-xs text-ink/60 mt-1">
-              Atau hubungi kami untuk kebutuhan durasi custom lainnya.
-            </p> */}
+              Hubungi kami untuk kebutuhan custom lainnya.
+            </p>
           </div>
           <a href={WA} target="_blank" className="btn btn-outline !h-12 md:!h-11 shrink-0">
             <Icon n="chat" s={18} /> WhatsApp
           </a>
         </div>
 
-        {/* Informasi Tambahan Photobooth */}
-        <div className="mt-8 md:mt-10 max-w-5xl mx-auto card p-6 md:p-8 bg-white/95 border border-slate-200/80">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-5 border-b border-slate-200">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-royal">Informasi Tambahan</p>
-              <h2 className="text-xl md:text-2xl font-extrabold text-brand mt-1">Detail Layanan & Fasilitas Photobooth</h2>
-            </div>
-            <div className="inline-flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2 text-sm font-bold text-amber-900">
-              <span>⏱️ Add-on Tambahan Jam:</span>
-              <span className="text-brand">Rp 600.000 / Jam</span>
-            </div>
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-bold text-ink mb-1.5">📸 Jumlah Cetak & File yang Didapat</h3>
-                <p className="text-ink/75 leading-relaxed">
-                  2 Photostrip, 8 Soft-file, 1 GIF <span className="font-semibold text-ink">(durasi akses file: 30 hari)</span>
-                </p>
-              </div>
-              <div>
-                <h3 className="font-bold text-ink mb-1.5">🎉 Cocok Untuk</h3>
-                <p className="text-ink/75 leading-relaxed">
-                  Pernikahan, seminar, wisuda, festival, gathering, ulang tahun, dan acara perusahaan.
-                </p>
-              </div>
-              <div>
-                <h3 className="font-bold text-ink mb-1.5">❌ Fasilitas Tidak Termasuk</h3>
-                <p className="text-ink/75">Live Photo</p>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="font-bold text-ink mb-2.5">✅ Fasilitas Termasuk</h3>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-ink/75">
-                {[
-                  'Custom frame acara (Free Jasa Design)',
-                  'Re-take',
-                  'Pilihan mirror / no-mirror',
-                  'Multi-Background (sesuai pilihan sebelum pemesanan)',
-                  'Properti foto',
-                  'Soft File',
-                  'GIF',
-                  'Tim Operasional Campose (2 Orang)',
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span className="mt-1 size-2 rounded-full bg-brand shrink-0" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
+        
       </div>
     </section>
   )
