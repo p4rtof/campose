@@ -1,8 +1,7 @@
 export type DStatus = 'tersedia' | 'penuh' | 'dibooking' | 'lewat'
 
 export const SLOTS = [
-  '08.00', '09.00', '10.00', '11.00', '12.00', '13.00',
-  '14.00', '15.00', '16.00', '17.00', '18.00', '19.00', '20.00'
+  '09.00', '10.00', '11.00', '12.00', '13.00', '14.00', '15.00', '16.00', '17.00', '18.00', '19.00', '20.00'
 ]
 
 // Cek apakah suatu tanggal sudah kemarin / lampau
@@ -30,10 +29,10 @@ export function isPastSlot(year: number, month: number, day: number, slotStr: st
   return slotHour <= now.getHours()
 }
 
-// Cek apakah slot jam melebihi batas jam operasional (misal max operasional jam 22.00)
+// Studio beroperasi 09.00–21.00 WIB.
 export function isExceedingHours(slotStr: string, packageHours: number): boolean {
   const slotHour = parseInt(slotStr.replace(':', '.').split('.')[0], 10)
-  return slotHour + packageHours > 22
+  return slotHour < 9 || slotHour + packageHours > 21
 }
 
 // Cek bentrok jam: jika jam 10.00 dibooking 2 jam (10-12), maka [slot, slot + packageHours]

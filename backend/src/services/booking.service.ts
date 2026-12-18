@@ -2,7 +2,8 @@ import { prisma } from '../lib/prisma.js'
 import { AppError } from '../lib/errors.js'
 import { dayRange, hourOf, toTime } from '../lib/time.js'
 import { quote } from './pricing.service.js'
-import { busyRanges, isFree, getAvailableUnits } from './availability.service.js'
+import { busyRanges } from './availability.service.js'
+import { serviceHours } from './duration.service.js'
 import type { BookingBody } from '../schemas/booking.schema.js'
 
 const PAYMENT_WINDOW_HOURS = 24
@@ -11,6 +12,11 @@ const MIN_BOOKING_DAYS = 7 // H-7 rule
 export async function createBooking(input: BookingBody, isAdminOverrideH7 = false) {
   const q = await quote(input)
   const start = hourOf(input.startTime)
+  const hours = serviceHours(q.pkg.hours, q.items.map((item) => ({ qty: item.qty, addon: { name: item.name } })))
+
+  if (start < 9 || start + hours > 21) {
+    throw new AppError(400, 'OUTSIDE_OPERATING_HOURS', 'Studio beroperasi pukul 09.00–21.00 WIB. Sesuaikan jam mulai atau durasi booking.')
+  }
 
   // Validasi H-7 (booking minimal 7 hari sebelum acara)
   // Exception: jika admin override (OWNER role buat manual booking)
@@ -26,22 +32,11 @@ export async function createBooking(input: BookingBody, isAdminOverrideH7 = fals
     }
   }
 
-  // Cek available units
-  const availableUnits = await getAvailableUnits(input.eventDate, q.pkg.hours)
-  if (availableUnits <= 0) {
-    const activeCount = 2 - availableUnits
-    if (activeCount >= 2) {
-      throw new AppError(409, 'CAPACITY_FULL', 'Mohon maaf, kapasitas penuh untuk jam tersebut. Silakan pilih jam lain.')
-    }
-  }
-
-  console.log('Creating booking with addons:', q.items)
-
   return prisma.$transaction(
     async (tx) => {
       const busy = await busyRanges(input.eventDate, tx)
       const overlappingCount = busy.filter(
-        (b) => start < b.end + 1 && start + q.pkg.hours > b.start - 1,
+        (b) => start < b.end + 1 && start + hours > b.start - 1,
       ).length
       if (overlappingCount >= 2) {
         throw new AppError(409, 'SLOT_TAKEN', 'Kapasitas pada jam tersebut sudah penuh (2 unit terpakai). Silakan pilih jam lain.')
@@ -60,7 +55,7 @@ export async function createBooking(input: BookingBody, isAdminOverrideH7 = fals
             packageId: q.pkg.id,
             eventDate: dayRange(input.eventDate),
             startTime: input.startTime,
-            endTime: toTime(start + q.pkg.hours),
+            endTime: toTime(start + hours),
             location: input.location,
             eventType: input.eventType,
             eventName: input.eventName ?? null,
@@ -108,8 +103,6 @@ export async function createBooking(input: BookingBody, isAdminOverrideH7 = fals
           },
         })
         
-        console.log('Created booking with addons:', booking.addons)
-        console.log('Auto-created DP + Pelunasan payment records')
         return booking
     },
     { isolationLevel: 'Serializable' },

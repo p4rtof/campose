@@ -72,10 +72,12 @@ export function resolved(b: Booking, dbPackages: any[], dbAddons: any[], voucher
   })
   
   const addonTotal = addons.reduce((s, a) => s + a[1], 0)
+  const extraTimeAddon = dbAddons.find((addon) => addon.name === 'Tambahan Waktu Photobooth')
+  const extraHours = extraTimeAddon && b.addons.includes(extraTimeAddon.id) ? b.qty[extraTimeAddon.id] ?? 1 : 0
   const discount = vouchers[b.voucher] ?? 0
   
   return {
-    pkg, month: m, day: d, time: t, date: dateLabel(m, d), range: `${t} – ${endTime(t, pkg.hours)} WIB`,
+    pkg, month: m, day: d, time: t, date: dateLabel(m, d), range: `${t} – ${endTime(t, pkg.hours + extraHours)} WIB`,
     lokasi: b.lokasi || demoBooking.lokasi!, jenis: b.jenis || demoBooking.jenis!,
     nama: b.first ? `${b.first} ${b.last}`.trim() : `${demoBooking.first} ${demoBooking.last}`,
     email: b.email || demoBooking.email!, wa: b.wa || demoBooking.wa!, addons, addonTotal, discount, voucher: discount ? b.voucher : '', total: Math.max(0, pkg.price + addonTotal - discount),

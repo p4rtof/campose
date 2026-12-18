@@ -105,7 +105,25 @@ export function DetailPage() {
   const pkgPrice = selectedPkg?.price ?? 0
   const pkgTitle = selectedPkg?.name || '4 Jam'
   const pkgHours = selectedPkg?.hours ?? 4
-  const p = selectedPkg ? { ...selectedPkg, price: pkgPrice, title: pkgTitle, hours: pkgHours } : null
+  const extraTimeAddon = addonsList.find((addon) => addon.name === 'Tambahan Waktu Photobooth')
+  const extraHours = extraTimeAddon && b.addons.includes(extraTimeAddon.id) ? b.qty[extraTimeAddon.id] ?? 1 : 0
+  const serviceHours = pkgHours + extraHours
+  const recommendedPackage = extraTimeAddon && extraHours > 0
+    ? [...dbPackages]
+        .filter((pkg) => pkg.hours > pkgHours && pkg.hours < serviceHours)
+        .sort((a, z) => z.hours - a.hours)[0]
+    : undefined
+  const recommendedExtraHours = recommendedPackage ? serviceHours - recommendedPackage.hours : 0
+   const maxExtraHours = b.time ? Math.max(0, 21 - Number(b.time.slice(0, 2)) - pkgHours) : null
+  
+  // Clamp extra hours when start time or package changes
+  useEffect(() => {
+    if (extraTimeAddon && extraHours > 0 && maxExtraHours !== null && extraHours > maxExtraHours) {
+      set({ qty: { ...b.qty, [extraTimeAddon.id]: maxExtraHours } })
+    }
+  }, [b.time, b.pkg, extraTimeAddon, extraHours, maxExtraHours, set])
+
+  const p = selectedPkg ? { ...selectedPkg, price: pkgPrice, title: pkgTitle, hours: serviceHours } : null
 
   const currentAddonTotal = b.addons.reduce((sum, aId) => {
     const item = addonsList.find((a) => a.id === aId)
@@ -239,9 +257,9 @@ export function DetailPage() {
 
   useEffect(() => {
     if (b.day) {
-      fetchSlotsForDate(selectedYear, b.month, b.day, pkgHours)
+      fetchSlotsForDate(selectedYear, b.month, b.day, serviceHours)
     }
-  }, [b.day, b.month, selectedYear, pkgHours])
+  }, [b.day, b.month, selectedYear, serviceHours])
 
   // Realtime Socket.IO: jika ada perubahan harga / booking / payment, refresh otomatis
   useEffect(() => {
@@ -262,11 +280,11 @@ export function DetailPage() {
 
     socket.on('booking:created', () => {
       fetchMonthAvailability(selectedYear, b.month)
-      if (b.day) fetchSlotsForDate(selectedYear, b.month, b.day, pkgHours)
+      if (b.day) fetchSlotsForDate(selectedYear, b.month, b.day, serviceHours)
     })
     socket.on('payment:confirmed', () => {
       fetchMonthAvailability(selectedYear, b.month)
-      if (b.day) fetchSlotsForDate(selectedYear, b.month, b.day, pkgHours)
+      if (b.day) fetchSlotsForDate(selectedYear, b.month, b.day, serviceHours)
     })
 
     socket.on('availability:updated', () => {
@@ -277,7 +295,7 @@ export function DetailPage() {
     return () => {
       socket.disconnect()
     }
-  }, [selectedYear, b.month, b.day, pkgHours])
+  }, [selectedYear, b.month, b.day, serviceHours])
 
   // Cek status satu tanggal di kalender
   const getDateStatus = (day: number): DStatus => {
@@ -328,9 +346,9 @@ export function DetailPage() {
       return { available: false, reason: 'Waktu sudah berlalu' }
     }
 
-    // 3. Cek jika durasi melebihi batas jam operasional photobooth (max jam 22.00)
+    // 3. Cek jika durasi melebihi batas jam operasional studio (maks 21.00)
     if (isExceedingHours(slotStr, p?.hours || 2)) {
-      return { available: false, reason: 'Melebihi jam operasional (maks 22.00)' }
+      return { available: false, reason: 'Melebihi jam operasional (maks 21.00)' }
     }
 
     // 4. Cek hasil dari database backend
@@ -740,13 +758,34 @@ export function DetailPage() {
                       <span className="flex items-center gap-2" aria-label="Jumlah">
                         <button aria-label="Kurangi" onClick={() => set({ qty: { ...b.qty, [id]: Math.max(1, q - 1) } })} className="w-8 h-8 rounded-full border border-brand text-brand grid place-items-center"><Icon n="minus" s={14} /></button>
                         <b className="w-5 text-center">{q}</b>
-                        <button aria-label="Tambah" onClick={() => set({ qty: { ...b.qty, [id]: q + 1 } })} className="w-8 h-8 rounded-full bg-brand text-white grid place-items-center"><Icon n="plus" s={14} /></button>
+                        <button
+                          aria-label="Tambah"
+                          disabled={addon.name === 'Tambahan Waktu Photobooth' && maxExtraHours !== null && q >= maxExtraHours}
+                          onClick={() => set({ qty: { ...b.qty, [id]: q + 1 } })}
+                          className="w-8 h-8 rounded-full bg-brand text-white grid place-items-center disabled:opacity-40"
+                        ><Icon n="plus" s={14} /></button>
                       </span>
                     )}
                   </div>
                 )
               })}
             </div>
+
+            {recommendedPackage && recommendedExtraHours > 0 && (
+              <div className="mt-4 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
+                <p className="font-bold text-amber-900">Rekomendasi durasi lebih praktis</p>
+                <p className="mt-1 text-sm text-amber-800">
+                  Untuk durasi {serviceHours} jam, pilih Paket {recommendedPackage.hours} Jam + {recommendedExtraHours} jam tambahan.
+                </p>
+                <button
+                  type="button"
+                  className="mt-3 rounded-xl bg-brand px-4 py-2 text-sm font-bold text-white"
+                  onClick={() => set({ pkg: recommendedPackage.id, qty: { ...b.qty, [extraTimeAddon!.id]: recommendedExtraHours } })}
+                >
+                  Gunakan rekomendasi ini
+                </button>
+              </div>
+            )}
 
             <div className="mt-6 p-5 rounded-2xl border-2 border-[#d6e4f5] bg-white">
               <label className="block text-sm font-medium mb-3">Punya Kode Voucher?</label>
@@ -837,7 +876,7 @@ export function DetailPage() {
               <div className="pop w-full max-h-[85vh] overflow-y-auto bg-white rounded-t-3xl p-5 pb-8" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between"><h3 className="text-lg font-extrabold uppercase tracking-wide">Ringkasan Pesanan</h3><button aria-label="Tutup" onClick={() => setSheet(false)} className="w-10 h-10 grid place-items-center rounded-full bg-[#F3F6FB]"><Icon n="x" s={18} /></button></div>
                 <dl className="mt-4 space-y-3 text-sm">
-                  {[['Paket', `Photobooth ${pkgTitle}`], ['Tanggal', b.day ? dateLabel(b.month, b.day) : '—'], ['Jam', b.time ? `${b.time} – ${endTime(b.time, pkgHours)} WIB` : '—'], ['Lokasi', b.lokasi || '—']].map(([k, v]) => (
+                  {[['Paket', `Photobooth ${pkgTitle}`], ['Tanggal', b.day ? dateLabel(b.month, b.day) : '—'], ['Jam', b.time ? `${b.time} – ${endTime(b.time, serviceHours)} WIB` : '—'], ['Lokasi', b.lokasi || '—']].map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-4"><dt className="text-ink/55">{k}</dt><dd className="font-semibold text-right break-words min-w-0">{v}</dd></div>
                   ))}
                 </dl>

@@ -41,6 +41,7 @@ async function main() {
 
   // ── Addons (Upsert safe) ──
   const addonsData = [
+    { name: 'Tambahan Waktu Photobooth', price: 600000, unit: 'per jam' },
     { name: 'Bebas Kostum Onesie/Hanbok', price: 15000 },
     { name: 'Seluruh file foto edit (Gdrive)', price: 10000 },
     { name: 'Tambah background', price: 30000 },

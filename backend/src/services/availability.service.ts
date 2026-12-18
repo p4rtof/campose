@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma.js'
 import { START_HOURS, dayRange, hourOf, toTime } from '../lib/time.js'
+import { serviceHours } from './duration.service.js'
 
 type Busy = { start: number; end: number }
 
@@ -21,23 +22,15 @@ export async function getActiveBookingsCount(
         in: ['MENUNGGU_PELUNASAN', 'TERKONFIRMASI', 'SELESAI']
       }
     },
-    include: { package: true }
+    include: { package: true, addons: { include: { addon: true } } }
   })
   
-  let overlapCount = 0
-  for (const b of active) {
+  // Count units occupied by bookings whose actual service interval overlaps requested duration.
+  return active.reduce((count, b) => {
     const start = hourOf(b.startTime)
-    const dur = b.package?.hours || 2
-    const end = start + dur
-    
-    const reqStart = 10
-    if (isFree(reqStart, hours, [{ start, end }])) {
-    } else {
-      overlapCount++
-    }
-  }
-  
-  return overlapCount
+    const dur = serviceHours(b.package?.hours || 2, b.addons)
+    return count + (isFree(start, hours, [{ start, end: start + dur }]) ? 0 : 1)
+  }, 0)
 }
 
 // Slot terisi = booking yang sudah terkonfirmasi (sudah bayar)
@@ -49,11 +42,11 @@ export async function busyRanges(date: string, db: Pick<typeof prisma, 'booking'
       eventDate: targetDate,
       status: { in: ['MENUNGGU_PELUNASAN', 'TERKONFIRMASI', 'SELESAI'] },
     },
-    include: { package: true },
+    include: { package: true, addons: { include: { addon: true } } },
   })
   return rows.map((b) => {
     const start = hourOf(b.startTime)
-    const dur = b.package?.hours || 2
+    const dur = serviceHours(b.package?.hours || 2, b.addons)
     return { start, end: start + dur }
   })
 }
@@ -99,8 +92,8 @@ export async function freeSlots(
       return { start: timeStr, available: false, reason: 'Waktu sudah berlalu' }
     }
 
-    // 3. Jika sesi melebihi batas jam operasional photobooth (max jam 22.00)
-    if (h + hours > 22) {
+    // 3. Jika sesi melebihi batas jam operasional studio (21.00 WIB)
+    if (h + hours > 21) {
       return { start: timeStr, available: false, reason: 'Melebihi batas jam operasional' }
     }
 

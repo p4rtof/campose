@@ -326,7 +326,7 @@ export default function Calendar() {
                         <Icon n="clock" s={16} />
                         {b.start} – {b.end} WIB
                       </div>
-                      <span className="text-[11px] font-semibold text-slate-500">Durasi: Paket {b.pkg} Jam</span>
+                      <span className="text-[11px] font-semibold text-slate-500">Durasi layanan: {Math.max(0, parseInt(b.end, 10) - parseInt(b.start, 10))} Jam</span>
                     </div>
                     <div className="text-right space-y-1">
                       <span className={cx('inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold', PAYCHIP[b.pay] || 'bg-slate-100 text-slate-700')}>
