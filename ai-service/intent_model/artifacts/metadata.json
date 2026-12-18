@@ -1,0 +1,41 @@
+{
+    "model_name": "Campose Intent Classifier",
+    "model_version": "tfidf-sgd-v1",
+    "algorithm": "SGDClassifier",
+    "feature_extraction": [
+        "Word-level TF-IDF",
+        "Character-level TF-IDF"
+    ],
+    "loss": "log_loss",
+    "number_of_classes": 11,
+    "number_of_samples": 2200,
+    "labels": [
+        "booking",
+        "harga_paket",
+        "info_layanan",
+        "kebijakan",
+        "keluhan",
+        "kemitraan",
+        "lokasi_operasional",
+        "out_of_domain",
+        "pembayaran",
+        "tanya_jadwal",
+        "template_frame"
+    ],
+    "best_parameters": {
+        "classifier__alpha": 0.0001,
+        "classifier__penalty": "l2",
+        "features__char__ngram_range": [
+            3,
+            5
+        ],
+        "features__word__ngram_range": [
+            1,
+            2
+        ]
+    },
+    "cross_validation_macro_f1": 0.9091138405854273,
+    "validation_macro_f1": 0.8691160683584375,
+    "test_macro_f1": 0.8502478939739085,
+    "sklearn_version": "1.6.1"
+}
