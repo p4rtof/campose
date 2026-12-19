@@ -9,13 +9,20 @@ from typing import Callable, Dict, List, Optional
 from sqlalchemy import text
 
 from db.connection import get_db_session
+from services.timeutils import hari_ini_wib, nama_hari
 
 
 def _serialize(rows) -> List[Dict]:
     result = []
     for r in rows:
         item = dict(r)
-        for key, value in item.items():
+        # Nama hari dihitung di sini supaya Gemini tidak menebaknya sendiri
+        for key in ("date", "event_date"):
+            value = item.get(key)
+            if isinstance(value, (date, datetime)):
+                d = value.date() if isinstance(value, datetime) else value
+                item["hari"] = nama_hari(d)
+        for key, value in list(item.items()):
             if isinstance(value, (date, datetime)):
                 item[key] = value.isoformat()
         result.append(item)
@@ -41,7 +48,7 @@ def get_active_addons() -> List[Dict]:
 
 
 def get_availability_summary(start_date: Optional[date] = None, limit: int = 14) -> List[Dict]:
-    target_start = start_date or date.today()
+    target_start = start_date or hari_ini_wib()
     sql = text(
         'SELECT date, CAST(status AS text) AS status, note FROM "Availability" '
         "WHERE date >= :start_date ORDER BY date ASC LIMIT :limit"
@@ -53,7 +60,7 @@ def get_availability_summary(start_date: Optional[date] = None, limit: int = 14)
 
 def get_booking_slot_counts(start_date: Optional[date] = None, limit: int = 14) -> List[Dict]:
     """Agregasi jumlah booking aktif per tanggal (tanpa data pribadi pelanggan)."""
-    target_start = start_date or date.today()
+    target_start = start_date or hari_ini_wib()
     sql = text(
         'SELECT "eventDate" AS event_date, "startTime" AS start_time, "endTime" AS end_time, '
         "COUNT(*) AS total_booked "

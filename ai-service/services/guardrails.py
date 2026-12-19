@@ -74,13 +74,15 @@ def evaluate_guardrails(user_message: str, intent: str) -> GuardrailDecision:
             ),
         )
 
-    if intent == "BOOKING":
+    if intent in ("BOOKING", "TANYA_JADWAL"):
         return GuardrailDecision(
             action="allow",
             extra_instruction=(
                 "PERINGATAN GUARDRAIL JADWAL: Jika membahas ketersediaan, sampaikan status berdasarkan data database "
                 "yang tersedia, namun tegaskan bahwa Campose memiliki 2 unit Photobooth Event dan ketersediaan slot final "
-                f"tetap wajib dikonfirmasi oleh Admin Campose ({WHATSAPP_ADMIN})."
+                f"tetap wajib dikonfirmasi oleh Admin Campose ({WHATSAPP_ADMIN}). "
+                "Saat ini pemesanan HANYA lewat WhatsApp admin atau Instagram @campose.id; jangan menyebut website "
+                "sebagai cara booking."
             ),
         )
 

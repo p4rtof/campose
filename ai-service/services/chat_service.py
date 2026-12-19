@@ -38,7 +38,7 @@ class ChatService:
         intent = intent.strip().upper()
 
         # Confidence rendah: jangan menolak/mengeskalasi hanya berdasarkan label yang ragu-ragu.
-        guard_intent = intent if confidence >= settings.intent_confidence_threshold else "FALLBACK"
+        guard_intent = intent if confidence >= settings.guardrail_confidence_threshold else "FALLBACK"
         decision = evaluate_guardrails(user_message=message, intent=guard_intent)
         if decision.action == "reject" and decision.canned_reply:
             latency_ms = int((time.perf_counter() - start_ts) * 1000)

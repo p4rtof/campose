@@ -22,7 +22,7 @@ INTENT_MAPPING = {
     "template_frame": "TEMPLATE_FRAME",
 }
 
-MODEL_VERSION = "indobert-v1"
+MODEL_VERSION = "sgd-logloss-v1"
 
 classifier = None
 model_error = None
@@ -36,11 +36,11 @@ async def lifespan(app: FastAPI):
     try:
         classifier = IntentClassifier()
         model_error = None
-        print("IndoBERT berhasil dimuat.")
+        print("SGD Classifier berhasil dimuat.")
     except Exception as e:
         classifier = None
         model_error = str(e)
-        print(f"Gagal memuat IndoBERT: {e}")
+        print(f"Gagal memuat SGD Classifier: {e}")
 
     yield
 
@@ -86,7 +86,7 @@ def health():
     }
 
 
-# Klasifikasi intent menggunakan IndoBERT
+# Klasifikasi intent menggunakan SGD Classifier
 @app.post("/classify-intent")
 def classify_intent(
     request: ClassifyRequest,
@@ -97,7 +97,7 @@ def classify_intent(
     if classifier is None:
         raise HTTPException(
             status_code=503,
-            detail="Model IndoBERT belum tersedia."
+            detail="Model SGD Classifier belum tersedia."
         )
 
     if not request.text.strip():

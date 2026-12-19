@@ -1,11 +1,9 @@
 import logging
-import os
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator
 
-from config.settings import settings
 from rag.ingest import build_index
 from services.chat_service import ChatService
 from services.router import DummyIntentPredictor
@@ -15,14 +13,25 @@ logger = logging.getLogger("campose.api")
 router = APIRouter()
 
 
+class _PredictorAdapter:
+    """Menyeragamkan keluaran model intent menjadi (label: str, confidence: float)."""
+
+    def __init__(self, inner) -> None:
+        self.inner = inner
+
+    def predict(self, text: str):
+        result = self.inner.predict(text)
+        if isinstance(result, dict):
+            return str(result["intent"]), float(result["confidence"])
+        label, confidence = result
+        return str(label), float(confidence)
+
+
 def _build_predictor():
-    # Library Hugging Face membaca HF_TOKEN dari environment, bukan dari file .env
-    if settings.hf_token:
-        os.environ.setdefault("HF_TOKEN", settings.hf_token)
     try:
         from intent_model.classifier import IntentClassifier
 
-        return IntentClassifier(model_dir=settings.intent_model_repo or None)
+        return _PredictorAdapter(IntentClassifier())
     except Exception as exc:  # noqa: BLE001
         logger.error(
             "Model intent gagal dimuat, memakai DummyIntentPredictor (keyword). Penyebab: %s", exc
@@ -69,7 +78,7 @@ def health_check() -> Dict[str, object]:
         "status": "ok",
         "service": "campose-ai-service",
         "rag_chunks": chat_service.retriever.count(),
-        "intent_predictor": type(chat_service.predictor).__name__,
+        "intent_predictor": type(getattr(chat_service.predictor, "inner", chat_service.predictor)).__name__,
     }
 
 

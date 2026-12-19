@@ -5,6 +5,7 @@ from typing import Dict, List, Optional
 from google.genai import types
 
 from config.settings import BASE_DIR, settings
+from services.timeutils import sekarang_wib_teks
 from services.gemini_utils import ADMIN_HINT, AIServiceError, call_with_retry, make_client
 
 SYSTEM_PROMPT_PATH = BASE_DIR / "config" / "system_prompt.md"
@@ -24,7 +25,12 @@ class GeminiChatClient:
         history: Optional[List[Dict[str, str]]] = None,
         extra_instruction: Optional[str] = None,
     ) -> str:
-        context_parts = [f"Intent terdeteksi: {intent}"]
+        context_parts = [
+            f"Intent terdeteksi: {intent}",
+            f"Waktu saat ini: {sekarang_wib_teks()}. Pakai ini untuk menafsirkan \"hari ini\", \"besok\", atau nama hari "
+            "(\"Kamis\" = Kamis terdekat ke depan). Untuk nama hari pada data database, pakai kolom \"hari\"; "
+            "jangan menghitung atau menebak nama hari sendiri.",
+        ]
 
         if rag_chunks:
             formatted_docs = "\n\n".join(

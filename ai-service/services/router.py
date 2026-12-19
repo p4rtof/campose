@@ -27,7 +27,8 @@ class DummyIntentPredictor:
         ("PEMBAYARAN", ("dp", "bayar", "qris", "gopay", "transfer", "lunas"), 0.85),
         ("KEBIJAKAN", ("refund", "batal", "reschedule", "kebijakan", "aturan", "syarat"), 0.85),
         ("HARGA_PAKET", ("harga", "paket", "biaya", "tarif", "add-on", "addon", "promo", "voucher", "diskon"), 0.90),
-        ("BOOKING", ("booking", "pesan", "jadwal", "tanggal", "kosong", "tersedia", "slot", "reservasi"), 0.88),
+        ("TANYA_JADWAL", ("jadwal", "tanggal", "kosong", "tersedia", "slot", "available"), 0.88),
+        ("BOOKING", ("booking", "pesan", "reservasi"), 0.88),
         ("LOKASI_OPERASIONAL", ("lokasi", "alamat", "parkir", "jam buka", "operasional", "kontak"), 0.85),
         ("KEMITRAAN", ("kerja sama", "mitra", "partnership", "sponsor", "kampus", "eo"), 0.85),
         ("TEMPLATE_FRAME", ("template", "frame", "background", "desain", "tirai"), 0.85),
@@ -64,6 +65,11 @@ class ContextRouter:
         else:
             cfg = self.intent_map[intent]
             effective_intent = intent
+            if cfg.get("source") == "reject":
+                # Sampai di sini berarti guardrail tidak menolak (confidence di bawah threshold guardrail).
+                # Jangan kirim Gemini tanpa konteks: cari di seluruh dokumen.
+                cfg = self.fallback_cfg
+                effective_intent = "fallback"
 
         source_mode = cfg.get("source", "rag")
         rag_chunks: List[Dict] = []
@@ -71,7 +77,11 @@ class ContextRouter:
 
         if source_mode in ("rag", "db_and_rag", "escalate"):
             allowed_files = cfg.get("rag_files")
-            rag_chunks = self.retriever.search(query=user_message, allowed_files=allowed_files)
+            rag_chunks = self.retriever.search(
+                query=user_message,
+                allowed_files=allowed_files,
+                extra_global_k=settings.rag_global_extra_k if allowed_files else 0,
+            )
 
         if source_mode in ("db", "db_and_rag"):
             query_names = cfg.get("db_queries", [])

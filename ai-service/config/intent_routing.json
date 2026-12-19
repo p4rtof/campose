@@ -2,42 +2,64 @@
   "intents": {
     "BOOKING": {
       "source": "db_and_rag",
-      "description": "Cara/alur pemesanan, cek ketersediaan tanggal atau slot, batas waktu booking, kapasitas unit event.",
-      "db_queries": ["availability", "bookings_summary", "settings"],
-      "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
+      "description": "Cara/alur pemesanan, data yang harus dikirim, kontak admin untuk booking, batas waktu booking.",
+      "db_queries": [
+        "settings"
+      ],
+      "rag_files": [
+        "03_panduan_booking_pembayaran_dan_kebijakan.md"
+      ]
     },
     "HARGA_PAKET": {
       "source": "db_and_rag",
       "description": "Harga paket photobox/photobooth event, add-on, promo atau voucher aktif.",
-      "db_queries": ["packages", "addons", "vouchers"],
-      "rag_files": ["02_fasilitas_desain_faq.md"]
+      "db_queries": [
+        "packages",
+        "addons",
+        "vouchers"
+      ],
+      "rag_files": [
+        "02_fasilitas_desain_faq.md"
+      ]
     },
     "INFO_LAYANAN": {
       "source": "rag",
       "description": "Profil Campose, jenis layanan, fasilitas gratis, kapasitas sesi, FAQ umum.",
-      "rag_files": ["01_profil_dan_layanan.md", "02_fasilitas_desain_faq.md"]
+      "rag_files": [
+        "01_profil_dan_layanan.md",
+        "02_fasilitas_desain_faq.md"
+      ]
     },
     "KEBIJAKAN": {
       "source": "rag",
       "description": "Aturan pembatalan, reschedule, refund, DP hangus, keterlambatan, perubahan detail acara.",
-      "db_queries": ["settings"],
-      "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
+      "rag_files": [
+        "03_panduan_booking_pembayaran_dan_kebijakan.md"
+      ]
     },
     "KELUHAN": {
       "source": "escalate",
       "description": "Keluhan hasil cetak, alat error, keterlambatan layanan, kendala transaksi, permintaan kompensasi.",
-      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
+      "rag_files": [
+        "04_lokasi_kemitraan_dan_komplain.md"
+      ]
     },
     "KEMITRAAN": {
       "source": "rag",
       "description": "Kerja sama B2B, kampus, EO, brand activation, sponsorship, penempatan photobox.",
-      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
+      "rag_files": [
+        "04_lokasi_kemitraan_dan_komplain.md"
+      ]
     },
     "LOKASI_OPERASIONAL": {
       "source": "db_and_rag",
       "description": "Alamat booth (Lekha Cafe Perpustakaan IPB), rute parkir, jam operasional, kontak resmi.",
-      "db_queries": ["settings"],
-      "rag_files": ["04_lokasi_kemitraan_dan_komplain.md"]
+      "db_queries": [
+        "settings"
+      ],
+      "rag_files": [
+        "04_lokasi_kemitraan_dan_komplain.md"
+      ]
     },
     "OUT_OF_DOMAIN": {
       "source": "reject",
@@ -46,12 +68,28 @@
     "PEMBAYARAN": {
       "source": "rag",
       "description": "Metode pembayaran (QRIS, GoPay), DP 50% dan batas 15 menit, bukti bayar, pelunasan.",
-      "rag_files": ["03_panduan_booking_pembayaran_dan_kebijakan.md"]
+      "rag_files": [
+        "03_panduan_booking_pembayaran_dan_kebijakan.md"
+      ]
+    },
+    "TANYA_JADWAL": {
+      "source": "db_and_rag",
+      "description": "Cek ketersediaan tanggal atau slot, kapasitas unit event pada tanggal tertentu.",
+      "db_queries": [
+        "availability",
+        "bookings_summary",
+        "settings"
+      ],
+      "rag_files": [
+        "03_panduan_booking_pembayaran_dan_kebijakan.md"
+      ]
     },
     "TEMPLATE_FRAME": {
       "source": "rag",
       "description": "Pilihan template, frame, background, custom photostrip design dan batas materi H-3.",
-      "rag_files": ["02_fasilitas_desain_faq.md"]
+      "rag_files": [
+        "02_fasilitas_desain_faq.md"
+      ]
     }
   },
   "fallback": {

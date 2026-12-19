@@ -4,7 +4,8 @@ Chatbot Campose: **intent-routed RAG + PostgreSQL + Gemini API** (FastAPI).
 
 Alur satu pesan:
 
-1. Klasifikasi intent (`intent_model`, atau `DummyIntentPredictor` sementara)
+1. Klasifikasi intent menggunakan SGD Classifier (loss="log_loss"),
+   dengan DummyIntentPredictor sebagai fallback jika model gagal dimuat.
 2. Guardrail (tolak topik di luar Campose, eskalasi keluhan/refund ke admin)
 3. Routing berdasarkan `config/intent_routing.json`: RAG (dokumen .md), DB (PostgreSQL), atau keduanya
 4. Gemini API menyusun jawaban dengan gaya bahasa Campose ("POSERS!")
@@ -15,7 +16,7 @@ Alur satu pesan:
 ai-service/
 ├── config/            settings, system prompt, intent routing
 ├── knowledge_base/    dokumen statis .md untuk RAG
-├── intent_model/      (kosong, dikerjakan terpisah, lihat README di dalamnya)
+├── intent_model/      model klasifikasi intent berbasis SGD Classifier
 ├── rag/               ingest (chunk + embedding), retriever, ChromaDB (vector_store/)
 ├── db/                koneksi dan query read-only PostgreSQL
 ├── services/          router, guardrails, gemini_client, gemini_utils (retry + error), chat_service
@@ -48,7 +49,18 @@ Contoh request `/api/v1/chat`:
 {
   "message": "paket photobooth event berapa?",
   "sessionId": "abc123",
-  "history": [{"role": "user", "content": "halo"}, {"role": "assistant", "content": "Halo POSERS!"}]
+  "history": [
+    {
+      "role": "user",
+      "content": "halo"
+    },
+    {
+      "role": "assistant",
+      "content": "Halo POSERS!"
+    }
+  ],
+  "intent": null,
+  "confidence": null
 }
 ```
 
@@ -82,6 +94,10 @@ Sesuaikan kode ini dengan kontrak API yang sudah disepakati dengan tim Full-stac
 
 ## Catatan penting
 
+- **Intent classifier:** menggunakan SGD Classifier dengan
+  `loss="log_loss"` untuk klasifikasi intent. Model dimuat
+  melalui `intent_model/classifier.py`. Jika model gagal dimuat,
+  sistem menggunakan `DummyIntentPredictor` sebagai fallback.
 - **Sumber kebenaran:** harga, add-on, jadwal, voucher, dan review diambil dari PostgreSQL (`db/queries.py`);
   aturan, SOP, FAQ, dan profil dari dokumen di `knowledge_base/`. Jangan menaruh harga atau promo di dokumen .md.
 - **Nama tabel/kolom** di `db/queries.py` mengikuti skema Prisma (`Package`, `Addon`, `Availability`, `Booking`,
