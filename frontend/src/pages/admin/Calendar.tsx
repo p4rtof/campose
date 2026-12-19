@@ -41,7 +41,10 @@ export default function Calendar() {
 
   const clashes = bookings.filter((b) => bookings.some((o) => overlap(b, o)))
   const clashDates = [...new Set(clashes.map((b) => b.date))]
-  const on = (d: string) => bookings.filter((b) => b.date === d).sort((a, b) => a.start.localeCompare(b.start))
+  // Cancelled bookings are retained in history but must not occupy calendar slots.
+  const on = (d: string) => bookings
+    .filter((b) => b.date === d && b.status !== 'dibatalkan')
+    .sort((a, b) => a.start.localeCompare(b.start))
 
   const selectedDate = sel || TODAY
   const selectedBookings = on(selectedDate)
