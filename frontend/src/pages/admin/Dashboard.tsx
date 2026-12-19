@@ -142,7 +142,7 @@ export default function Dashboard() {
     .filter((b) => b.date >= TODAY && b.date <= next7Days)
     .sort((a, b) => a.date.localeCompare(b.date))
 
-  const pk = [2, 4, 8].map((n, i) => ({
+  const pk = [2, 3, 4].map((n, i) => ({
     l: `Paket ${n} Jam`,
     v: act.filter((b) => b.pkg === n).length,
     c: ['#1A76D2', '#C26AE8', '#FF5FBF'][i],

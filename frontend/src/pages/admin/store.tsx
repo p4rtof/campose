@@ -25,7 +25,7 @@ export type Booking = {
   name: string
   email: string
   wa: string
-  pkg: 2 | 4 | 8
+  pkg: 2 | 3 | 4
   date: string
   start: string
   end: string
@@ -49,7 +49,7 @@ export type Booking = {
   totalPrice?: number
 }
 
-export const PKG = { 2: 1299000, 4: 2199000, 8: 4099000 } as const
+export const PKG = { 2: 1349000, 3: 1999000, 4: 2249000 } as const
 export const ADDONS: Record<string, number> = {
   'Backdrop Custom': 350000,
   'Props Premium': 250000,
@@ -86,7 +86,7 @@ export const fd = (d: string, o: Intl.DateTimeFormatOptions = { day: 'numeric', 
 export const TODAY = new Date().toISOString().slice(0, 10)
 
 export function price(b: Booking) {
-  const base = b.pkgPrice || PKG[b.pkg] || 1299000
+  const base = b.pkgPrice || PKG[b.pkg] || 1349000
   let add = 0
   if (b.addonItems && b.addonItems.length > 0) {
     add = b.addonItems.reduce((s, a) => s + (a.total !== undefined ? a.total : a.price * a.qty), 0)
@@ -159,8 +159,8 @@ function mapDbBooking(raw: any): Booking {
   }
 
   const rawDate = typeof raw.eventDate === 'string' ? raw.eventDate.slice(0, 10) : new Date(raw.eventDate).toISOString().slice(0, 10)
-  const pkgHours = (raw.package?.hours === 8 ? 8 : raw.package?.hours === 2 ? 2 : 4) as 2 | 4 | 8
-  const pkgPrice = raw.package?.price || PKG[pkgHours] || 1299000
+  const pkgHours = (raw.package?.hours === 2 || raw.package?.hours === 3 || raw.package?.hours === 4 ? raw.package.hours : 2) as 2 | 3 | 4
+  const pkgPrice = raw.package?.price || PKG[pkgHours] || 1349000
 
   return {
     id: raw.id,

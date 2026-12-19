@@ -215,7 +215,7 @@ export function Invoice() {
           }
         })
 
-  const pkgPrice = b.pkgPrice || PKG[b.pkg] || 1299000
+  const pkgPrice = b.pkgPrice || PKG[b.pkg] || 1349000
   const addonsSubtotal = activeAddons.reduce((sum, a) => sum + (a.total !== undefined ? a.total : a.price * a.qty), 0)
   const subtotalBeforeDiscount = pkgPrice + addonsSubtotal
   const pr = price(b)

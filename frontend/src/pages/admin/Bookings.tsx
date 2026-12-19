@@ -15,7 +15,7 @@ export function BookingNew() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    const pkg = Number(f.pkg) as 2 | 4 | 8
+    const pkg = Number(f.pkg) as 2 | 3 | 4
     const h = Number(f.start.slice(0, 2)) + pkg
     const n = bookings.length + 1
 
@@ -48,7 +48,7 @@ export function BookingNew() {
           </Field>
           <Field label="Paket Photobooth">
             <Select value={f.pkg} onChange={set('pkg')}>
-              {([2, 4, 8] as const).map((n) => (
+              {([2, 3, 4] as const).map((n) => (
                 <option key={n} value={n}>
                   {n} Jam — {rp(PKG[n])}
                 </option>
@@ -124,7 +124,7 @@ export function Bookings() {
       </Select>
       <Select value={pk} onChange={(e) => { setPk(e.target.value); setPage(1) }} aria-label="Paket">
         <option value="">Semua paket</option>
-        {[2, 4, 8].map((n) => <option key={n} value={n}>Paket {n} Jam</option>)}
+        {[2, 3, 4].map((n) => <option key={n} value={n}>Paket {n} Jam</option>)}
       </Select>
       <Input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1) }} aria-label="Dari tanggal" />
       <Input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1) }} aria-label="Sampai tanggal" />
