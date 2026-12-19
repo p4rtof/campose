@@ -1,3 +1,4 @@
+import logging
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter
@@ -5,9 +6,40 @@ from pydantic import BaseModel, Field, field_validator
 
 from rag.ingest import build_index
 from services.chat_service import ChatService
+from services.router import DummyIntentPredictor
+
+logger = logging.getLogger("campose.api")
 
 router = APIRouter()
-chat_service = ChatService()
+
+
+class _PredictorAdapter:
+    """Menyeragamkan keluaran model intent menjadi (label: str, confidence: float)."""
+
+    def __init__(self, inner) -> None:
+        self.inner = inner
+
+    def predict(self, text: str):
+        result = self.inner.predict(text)
+        if isinstance(result, dict):
+            return str(result["intent"]), float(result["confidence"])
+        label, confidence = result
+        return str(label), float(confidence)
+
+
+def _build_predictor():
+    try:
+        from intent_model.classifier import IntentClassifier
+
+        return _PredictorAdapter(IntentClassifier())
+    except Exception as exc:  # noqa: BLE001
+        logger.error(
+            "Model intent gagal dimuat, memakai DummyIntentPredictor (keyword). Penyebab: %s", exc
+        )
+        return DummyIntentPredictor()
+
+
+chat_service = ChatService(intent_predictor=_build_predictor())
 
 
 class HistoryTurn(BaseModel):
@@ -46,6 +78,7 @@ def health_check() -> Dict[str, object]:
         "status": "ok",
         "service": "campose-ai-service",
         "rag_chunks": chat_service.retriever.count(),
+        "intent_predictor": type(getattr(chat_service.predictor, "inner", chat_service.predictor)).__name__,
     }
 
 

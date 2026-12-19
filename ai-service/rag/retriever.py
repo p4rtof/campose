@@ -20,20 +20,7 @@ class RAGRetriever:
     def count(self) -> int:
         return self._collection.count()
 
-    def search(
-        self,
-        query: str,
-        allowed_files: Optional[List[str]] = None,
-        top_k: Optional[int] = None,
-    ) -> List[Dict]:
-        total = self._collection.count()
-        if total == 0:
-            logger.warning("Index RAG kosong. Jalankan: python -m rag.ingest")
-            return []
-
-        k = min(top_k or settings.rag_top_k, total)
-        q_vec = embed_query(query)
-
+    def _query(self, q_vec: List[float], k: int, allowed_files: Optional[List[str]]) -> List[Dict]:
         res = None
         if allowed_files:
             res = self._collection.query(
@@ -43,7 +30,7 @@ class RAGRetriever:
                 include=["documents", "metadatas", "distances"],
             )
         if not res or not res["ids"] or not res["ids"][0]:
-            # tidak ada filter, atau file yang diminta tidak ada di index -> cari di semua dokumen
+            # tanpa filter, atau file yang diminta tidak ada di index -> cari di semua dokumen
             res = self._collection.query(
                 query_embeddings=[q_vec],
                 n_results=k,
@@ -62,4 +49,36 @@ class RAGRetriever:
                     "score": round(1.0 - float(dist), 4),  # cosine similarity
                 }
             )
+        return results
+
+    def search(
+        self,
+        query: str,
+        allowed_files: Optional[List[str]] = None,
+        top_k: Optional[int] = None,
+        extra_global_k: int = 0,
+    ) -> List[Dict]:
+        """Cari potongan dokumen paling relevan.
+
+        allowed_files   : batasi ke file milik intent (None = semua dokumen).
+        extra_global_k  : tambahan potongan terbaik dari SEMUA dokumen, di luar filter intent.
+                          Menjadi jaring pengaman kalau label intent meleset (embedding query dipakai bersama,
+                          jadi tidak ada panggilan API tambahan).
+        """
+        total = self._collection.count()
+        if total == 0:
+            logger.warning("Index RAG kosong. Jalankan: python -m rag.ingest")
+            return []
+
+        k = min(top_k or settings.rag_top_k, total)
+        q_vec = embed_query(query)
+
+        results = self._query(q_vec, k, allowed_files)
+
+        if allowed_files and extra_global_k > 0:
+            seen = {c["id"] for c in results}
+            pool = self._query(q_vec, min(extra_global_k + len(results), total), None)
+            extras = [c for c in pool if c["id"] not in seen][:extra_global_k]
+            results.extend(extras)
+
         return results

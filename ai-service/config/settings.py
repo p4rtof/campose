@@ -20,11 +20,15 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/campose_db"
 
-    intent_confidence_threshold: float = 0.65
+    # Threshold routing (pilih sumber data): rendah, karena salah rute itu murah.
+    intent_confidence_threshold: float = 0.4
+    # Threshold guardrail (tolak/eskalasi berdasarkan label): lebih tinggi, karena salah tolak itu mahal.
+    guardrail_confidence_threshold: float = 0.5
 
     rag_top_k: int = 4
     rag_chunk_size: int = 900
     rag_chunk_overlap: int = 150
+    rag_global_extra_k: int = 2   # potongan tambahan dari semua dokumen (0 = nonaktif)
     vector_store_dir: str = str(BASE_DIR / "rag" / "vector_store")
     chroma_collection: str = "campose_kb"
 

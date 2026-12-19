@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import dataclass
 from typing import Dict, List, Protocol, Tuple
 
@@ -19,33 +20,26 @@ class IntentPredictor(Protocol):
 
 
 class DummyIntentPredictor:
-    """Placeholder berbasis keyword sampai intent_model asli terpasang."""
+    """Cadangan berbasis keyword jika model intent gagal dimuat. Label sama dengan model asli."""
+
+    RULES = (
+        ("KELUHAN", ("komplain", "keluhan", "rusak", "error", "kecewa", "burem"), 0.90),
+        ("PEMBAYARAN", ("dp", "bayar", "qris", "gopay", "transfer", "lunas"), 0.85),
+        ("KEBIJAKAN", ("refund", "batal", "reschedule", "kebijakan", "aturan", "syarat"), 0.85),
+        ("HARGA_PAKET", ("harga", "paket", "biaya", "tarif", "add-on", "addon", "promo", "voucher", "diskon"), 0.90),
+        ("TANYA_JADWAL", ("jadwal", "tanggal", "kosong", "tersedia", "slot", "available"), 0.88),
+        ("BOOKING", ("booking", "pesan", "reservasi"), 0.88),
+        ("LOKASI_OPERASIONAL", ("lokasi", "alamat", "parkir", "jam buka", "operasional", "kontak"), 0.85),
+        ("KEMITRAAN", ("kerja sama", "mitra", "partnership", "sponsor", "kampus", "eo"), 0.85),
+        ("TEMPLATE_FRAME", ("template", "frame", "background", "desain", "tirai"), 0.85),
+    )
 
     def predict(self, text: str) -> Tuple[str, float]:
         q = text.lower()
-
-        def has(*words: str) -> bool:
-            return any(w in q for w in words)
-
-        if has("harga", "paket", "biaya", "tarif", "add-on", "addon"):
-            return "harga_paket", 0.90
-        if has("jadwal", "tanggal", "kosong", "tersedia", "available", "slot"):
-            return "cek_jadwal", 0.88
-        if has("promo", "voucher", "diskon", "referral", "locket"):
-            return "promo_voucher", 0.88
-        if has("booking", "pesan", "dp", "bayar", "refund", "batal", "reschedule"):
-            return "aturan_booking_refund", 0.85
-        if has("lokasi", "alamat", "parkir", "jam buka", "operasional", "kontak", "wa"):
-            return "lokasi_operasional", 0.85
-        if has("kerja sama", "mitra", "partnership", "sponsor", "campus", "eo"):
-            return "kemitraan", 0.85
-        if has("komplain", "keluhan", "rusak", "error", "kecewa"):
-            return "komplain_eskalasi", 0.90
-        if has("ulasan", "review", "testimoni"):
-            return "ulasan_pelanggan", 0.85
-        if has("fasilitas", "frame", "template", "desain", "background", "faq"):
-            return "fasilitas_desain_faq", 0.80
-        return "profil_layanan", 0.75
+        for label, words, conf in self.RULES:
+            if any(re.search(r"\b" + re.escape(w), q) for w in words):
+                return label, conf
+        return "INFO_LAYANAN", 0.70
 
 
 @dataclass
@@ -71,6 +65,11 @@ class ContextRouter:
         else:
             cfg = self.intent_map[intent]
             effective_intent = intent
+            if cfg.get("source") == "reject":
+                # Sampai di sini berarti guardrail tidak menolak (confidence di bawah threshold guardrail).
+                # Jangan kirim Gemini tanpa konteks: cari di seluruh dokumen.
+                cfg = self.fallback_cfg
+                effective_intent = "fallback"
 
         source_mode = cfg.get("source", "rag")
         rag_chunks: List[Dict] = []
@@ -78,7 +77,11 @@ class ContextRouter:
 
         if source_mode in ("rag", "db_and_rag", "escalate"):
             allowed_files = cfg.get("rag_files")
-            rag_chunks = self.retriever.search(query=user_message, allowed_files=allowed_files)
+            rag_chunks = self.retriever.search(
+                query=user_message,
+                allowed_files=allowed_files,
+                extra_global_k=settings.rag_global_extra_k if allowed_files else 0,
+            )
 
         if source_mode in ("db", "db_and_rag"):
             query_names = cfg.get("db_queries", [])

@@ -1,0 +1,95 @@
+{
+    "validation": {
+        "accuracy": 0.8696969696969697,
+        "precision": 0.873946196363447,
+        "recall": 0.8696969696969696,
+        "macro_f1": 0.8691160683584375
+    },
+    "test": {
+        "accuracy": 0.8515151515151516,
+        "precision": 0.8532708134855042,
+        "recall": 0.8515151515151516,
+        "macro_f1": 0.8502478939739085
+    },
+    "test_classification_report": {
+        "booking": {
+            "precision": 0.8260869565217391,
+            "recall": 0.6333333333333333,
+            "f1-score": 0.7169811320754716,
+            "support": 30.0
+        },
+        "harga_paket": {
+            "precision": 0.8571428571428571,
+            "recall": 0.8,
+            "f1-score": 0.8275862068965517,
+            "support": 30.0
+        },
+        "info_layanan": {
+            "precision": 0.7647058823529411,
+            "recall": 0.8666666666666667,
+            "f1-score": 0.8125,
+            "support": 30.0
+        },
+        "kebijakan": {
+            "precision": 0.8888888888888888,
+            "recall": 0.8,
+            "f1-score": 0.8421052631578947,
+            "support": 30.0
+        },
+        "keluhan": {
+            "precision": 0.896551724137931,
+            "recall": 0.8666666666666667,
+            "f1-score": 0.8813559322033898,
+            "support": 30.0
+        },
+        "kemitraan": {
+            "precision": 0.84375,
+            "recall": 0.9,
+            "f1-score": 0.8709677419354839,
+            "support": 30.0
+        },
+        "lokasi_operasional": {
+            "precision": 0.84375,
+            "recall": 0.9,
+            "f1-score": 0.8709677419354839,
+            "support": 30.0
+        },
+        "out_of_domain": {
+            "precision": 0.8387096774193549,
+            "recall": 0.8666666666666667,
+            "f1-score": 0.8524590163934426,
+            "support": 30.0
+        },
+        "pembayaran": {
+            "precision": 0.9333333333333333,
+            "recall": 0.9333333333333333,
+            "f1-score": 0.9333333333333333,
+            "support": 30.0
+        },
+        "tanya_jadwal": {
+            "precision": 0.7575757575757576,
+            "recall": 0.8333333333333334,
+            "f1-score": 0.7936507936507936,
+            "support": 30.0
+        },
+        "template_frame": {
+            "precision": 0.9354838709677419,
+            "recall": 0.9666666666666667,
+            "f1-score": 0.9508196721311475,
+            "support": 30.0
+        },
+        "accuracy": 0.8515151515151516,
+        "macro avg": {
+            "precision": 0.8532708134855042,
+            "recall": 0.8515151515151516,
+            "f1-score": 0.8502478939739085,
+            "support": 330.0
+        },
+        "weighted avg": {
+            "precision": 0.8532708134855039,
+            "recall": 0.8515151515151516,
+            "f1-score": 0.8502478939739085,
+            "support": 330.0
+        }
+    }
+}

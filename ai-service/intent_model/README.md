@@ -1,98 +1,148 @@
-# intent_model/ (dikerjakan terpisah)
+# Campose Intent Classification
 
-Folder ini sengaja **dikosongkan**. Isinya dibuat oleh yang mengerjakan model intent,
-lalu disambungkan ke `ai-service` lewat kontrak di bawah.
+Model klasifikasi intent untuk mengidentifikasi maksud pesan pengguna
+pada sistem chatbot Campose.
 
-## Yang harus dibuat di folder ini
+## Model Architecture
 
+Model menggunakan kombinasi:
+- Word-level TF-IDF
+- Character-level TF-IDF
+- SGD Classifier dengan loss log_loss
+
+## Dataset
+
+Dataset terdiri dari 2.200 data teks dengan 11 kelas intent.
+Setiap kelas memiliki 200 data.
+
+Pembagian dataset:
+- Training: 1.540 data (70%)
+- Validation: 330 data (15%)
+- Testing: 330 data (15%)
+
+## Intent Labels
+
+1. booking
+2. harga_paket
+3. info_layanan
+4. kebijakan
+5. keluhan
+6. kemitraan
+7. lokasi_operasional
+8. out_of_domain
+9. pembayaran
+10. tanya_jadwal
+11. template_frame
+
+## Evaluation
+
+Final test results:
+
+| Metric | Score |
+|---|---:|
+| Accuracy | 85.15% |
+| Precision (Macro) | 85.33% |
+| Recall (Macro) | 85.15% |
+| Macro F1 | 85.02% |
+
+
+## Perbandingan Model
+
+Pada tahap eksperimen awal, dilakukan perbandingan terhadap 10 algoritma machine learning berbasis fitur TF-IDF. Seluruh algoritma menggunakan representasi teks TF-IDF yang sama agar performanya dapat dibandingkan pada data training dan validation yang sama.
+
+Model yang dibandingkan:
+1. Logistic Regression
+2. Linear SVM
+3. Multinomial Naive Bayes
+4. Complement Naive Bayes
+5. SGD Classifier
+6. Random Forest
+7. Ridge Classifier
+8. Passive Aggressive
+9. Perceptron
+10. KNN (Cosine Similarity)
+
+Evaluasi pada data validation menggunakan Accuracy, Macro Precision, Macro Recall, dan Macro F1. Berdasarkan hasil yang tercatat, tiga model dengan performa teratas adalah:
+
+| Model | Accuracy (Validation) | Macro F1 (Validation) |
+|---|---:|---:|
+| SGD Classifier | 85.00% | 84.85% |
+| Linear SVM | 84.67% | 84.54% |
+| Ridge Classifier | 84.00% | 83.94% |
+
+Hasil pengujian pada test set yang tersedia untuk dua model:
+
+| Model | Accuracy (Test) | Macro F1 (Test) |
+|---|---:|---:|
+| SGD Classifier | 85.67% | 85.62% |
+| Linear SVM | 86.00% | 85.94% |
+
+> Catatan: angka validation di atas hanya mencantumkan tiga model teratas yang hasilnya tersedia. Hasil numerik lengkap untuk seluruh 10 model tidak dicantumkan karena tidak tersedia pada catatan eksperimen yang digunakan. IndoBERT merupakan eksperimen terpisah dan bukan bagian dari daftar 10 algoritma TF-IDF tersebut.
+
+## Sumber Data
+
+Dataset yang digunakan merupakan **data bangkitan (synthetic data)**, bukan data pertanyaan yang dikumpulkan langsung dari pengguna. Data disusun secara artifisial untuk merepresentasikan variasi pertanyaan yang mungkin diterima chatbot Campose pada setiap kelas intent.
+
+Dataset eksperimen awal terdiri dari 2.000 data teks dengan distribusi seimbang, yaitu 200 data untuk masing-masing dari 10 kelas intent. Data dibagi menjadi:
+- Training: 1.400 data (70%)
+- Validation: 300 data (15%)
+- Testing: 300 data (15%)
+
+Data bangkitan digunakan untuk melatih dan mengevaluasi kemampuan model dalam mengenali maksud pesan berdasarkan label intent yang telah ditentukan.
+
+## Installation
+
+```bash
+pip install -r requirements.txt
 ```
-intent_model/
-├── __init__.py
-├── dataset/
-│   └── intents.jsonl      # contoh kalimat user per label intent (train/eval)
-├── artifacts/             # model/vectorizer/embedding hasil training (jangan di-commit)
-├── train.py               # melatih + mengevaluasi model
-└── classifier.py          # inference: predict(text) -> (label, confidence)
-```
 
-## Kontrak yang WAJIB dipenuhi
-
-`classifier.py` harus punya class dengan method:
-
-```python
-def predict(self, text: str) -> tuple[str, float]:
-    """Return (label_intent, confidence 0.0-1.0)."""
-```
-
-Contoh kerangka:
-
-```python
-# intent_model/classifier.py
-from typing import Tuple
-
-class IntentClassifier:
-    def __init__(self):
-        # load model dari intent_model/artifacts/
-        ...
-
-    def predict(self, text: str) -> Tuple[str, float]:
-        ...
-        return "harga_paket", 0.93
-```
-
-## Daftar label intent (harus persis sama dengan `config/intent_routing.json`)
-
-| Label | Sumber data |
-|---|---|
-| `profil_layanan` | RAG |
-| `fasilitas_desain_faq` | RAG |
-| `harga_paket` | DB + RAG |
-| `cek_jadwal` | DB + RAG |
-| `promo_voucher` | DB + RAG |
-| `aturan_booking_refund` | RAG |
-| `lokasi_operasional` | DB + RAG |
-| `kemitraan` | RAG |
-| `ulasan_pelanggan` | DB |
-| `komplain_eskalasi` | Eskalasi ke admin |
-| `out_of_scope` | Ditolak sopan |
-
-Kalau label ditambah/diubah, sesuaikan juga `config/intent_routing.json`.
-
-## Format dataset (`dataset/intents.jsonl`)
-
-Satu baris satu contoh:
-
-```json
-{"text": "kak paket photobooth event berapa ya?", "intent": "harga_paket"}
-{"text": "tanggal 20 masih kosong gak?", "intent": "cek_jadwal"}
-```
-
-Tips: sertakan bahasa gaul/singkatan (misal "kak", "brp", "gmn"), minimal beberapa
-puluh contoh per label, dan buat contoh `out_of_scope` yang cukup banyak.
-
-## Cara menyambungkan ke ai-service
-
-**Opsi 1: inject langsung di Python** (`api/routes.py`):
+## Usage
 
 ```python
 from intent_model.classifier import IntentClassifier
 
-chat_service = ChatService(intent_predictor=IntentClassifier())
+classifier = IntentClassifier()
+
+result = classifier.predict(
+    "Saya mau booking photobooth"
+)
+
+print(result)
 ```
 
-**Opsi 2: lewat backend.** Backend memanggil intent_model lebih dulu, lalu mengirim
-hasilnya di body `POST /api/v1/chat`:
+Example output:
 
-```json
-{ "message": "harga paket berapa?", "intent": "harga_paket", "confidence": 0.93 }
+```python
+{
+    "intent": "booking",
+    "confidence": 0.89
+}
 ```
 
-Jika `intent` dikirim, ai-service memakai nilai itu dan melewati prediktor internal.
+## Training
 
-## Catatan
+Run:
 
-- Selama folder ini kosong, ai-service memakai `DummyIntentPredictor` (keyword sederhana) di
-  `services/router.py`. Hanya untuk testing, bukan produksi.
-- Jika `confidence` < `INTENT_CONFIDENCE_THRESHOLD` (default 0.65), router otomatis
-  fallback ke pencarian RAG di seluruh dokumen.
-- Hapus `artifacts/` dari git (sudah ada di `.gitignore`).
+```bash
+python train.py
+```
+
+The trained model and evaluation artifacts are saved
+inside the artifacts directory.
+
+## Project Structure
+
+```text
+intent_model/
+├── artifacts/
+│   ├── intent_classifier.joblib
+│   ├── metadata.json
+│   └── metrics.json
+├── dataset/
+│   └── intents.jsonl
+├── __init__.py
+├── classifier.py
+├── train.py
+├── requirements.txt
+└── README.md
+```
