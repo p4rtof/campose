@@ -171,11 +171,20 @@ export function HomePage() {
 
       {sel && (
         <div className="fixed inset-0 z-50 bg-black/70 grid place-items-center p-4 md:p-6" onClick={() => setSel(null)}>
-          <div className="pop bg-white rounded-3xl overflow-hidden max-w-[760px] w-full" onClick={(e) => e.stopPropagation()}>
-            <div className="grayscale" style={col(...(sel.r as [number, number, number, number]))} />
-            <div className="p-5 md:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
-              <div><span className="eyebrow">{sel.c}</span><h3 className="mt-1 text-xl font-bold">{sel.n}</h3><p className="text-sm text-ink/65">{sel.l} - {sel.y}</p></div>
-              <div className="flex flex-col md:flex-row gap-3"><Link to="/booking-photobooth" className="btn btn-primary">Booking Photobooth</Link><button onClick={() => setSel(null)} className="btn btn-outline">Tutup</button></div>
+          <div className="pop bg-white rounded-2xl overflow-hidden max-w-[680px] w-full max-h-[90vh] overflow-y-auto grid grid-cols-1 md:grid-cols-[1.1fr_1fr] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-[#F3F6FB] flex items-center justify-center p-4 md:p-5">
+              <div className="w-full max-w-[280px] md:max-w-full rounded-xl overflow-hidden grayscale shadow-sm" style={col(...(sel.r as [number, number, number, number]))} />
+            </div>
+            <div className="p-5 md:p-7 flex flex-col justify-between gap-6">
+              <div>
+                <span className="eyebrow">{sel.c}</span>
+                <h3 className="mt-2 text-xl md:text-2xl font-bold leading-snug">{sel.n}</h3>
+                <p className="mt-1 text-sm text-ink/65">{sel.l} · {sel.y}</p>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                <Link to="/booking-photobooth" className="btn btn-primary w-full">Booking Photobooth</Link>
+                <button onClick={() => setSel(null)} className="btn btn-outline w-full">Tutup</button>
+              </div>
             </div>
           </div>
         </div>
