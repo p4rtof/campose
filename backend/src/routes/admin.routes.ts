@@ -11,6 +11,8 @@ import {
   rejectPayment,
 } from '../services/admin.service.js'
 import { prisma } from '../lib/prisma.js'
+import { hourOf, toTime } from '../lib/time.js'
+import { serviceHours } from '../services/duration.service.js'
 
 export const adminRoutes = Router()
 
@@ -124,23 +126,35 @@ adminRoutes.post('/bookings/manual', wrap(async (req, res) => {
 
 // Reschedule booking
 adminRoutes.patch('/bookings/:code/reschedule', wrap(async (req, res) => {
-  const { date, startTime, endTime } = req.body
-  const b = await prisma.booking.findUnique({ where: { code: req.params.code } })
-  if (!b) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Booking tidak ditemukan' } })
+  const { date, startTime } = req.body
+  const b = await prisma.booking.findUnique({
+    where: { code: req.params.code },
+    include: { package: true, addons: { include: { addon: true } } },
+  })
+  if (!b) throw new AppError(404, 'NOT_FOUND', 'Booking tidak ditemukan')
+
+  const nextStartTime = startTime || b.startTime
+  const startHour = hourOf(nextStartTime)
+  const duration = serviceHours(b.package.hours, b.addons)
+  const endHour = startHour + duration
+  if (startHour < 9 || endHour > 21) {
+    throw new AppError(400, 'OUTSIDE_OPERATING_HOURS', 'Studio beroperasi pukul 09.00–21.00 WIB. Sesuaikan tanggal atau jam mulai.')
+  }
+  const nextEndTime = toTime(endHour)
 
   const updated = await prisma.booking.update({
     where: { code: req.params.code },
     data: {
       eventDate: date ? new Date(`${date}T00:00:00Z`) : b.eventDate,
-      startTime: startTime || b.startTime,
-      endTime: endTime || b.endTime,
+      startTime: nextStartTime,
+      endTime: nextEndTime,
     },
-    include: { package: true, payments: true },
+    include: { package: true, addons: { include: { addon: true } }, payments: true },
   })
 
   const io = (req as any).app.get('io')
   if (io) {
-    io.to('admins').emit('booking:updated', { code: b.code, eventDate: date, startTime, endTime })
+    io.to('admins').emit('booking:updated', { code: b.code, eventDate: date, startTime: nextStartTime, endTime: nextEndTime })
   }
 
   res.json(ok(updated))

@@ -745,8 +745,7 @@ export function Detail() {
               full
               disabled={!nd || !nt || (rescheduleSlots.length > 0 && !rescheduleSlots.find((s) => s.start === nt)?.available)}
               onClick={async () => {
-                const h = Number(nt.slice(0, 2)) + b.pkg
-                await rescheduleBooking(b.inv, nd, nt, String(h).padStart(2, '0') + ':00')
+                await rescheduleBooking(b.inv, nd, nt)
                 close()
               }}
             >

@@ -41,40 +41,38 @@ export async function adminLogin(email: string, password: string) {
 }
 
 export async function getDashboardStats() {
-  const db = prisma as any
-  const [totalBookings, pendingProof, confirmed, revenue] = await Promise.all([
-    prisma.booking.count(),
-    db.payment.count({ where: { status: 'MENUNGGU_KONFIRMASI' } }),
-    prisma.booking.count({ where: { status: 'TERKONFIRMASI' } }),
-    prisma.payment.aggregate({
-      where: { status: 'PAID' as any },
-      _sum: { amount: true },
-    }),
-  ])
+  // Run sequentially to avoid exhausting the limited PostgreSQL connection pool.
+  const totalBookings = await prisma.booking.count()
+  const pendingProof = await prisma.payment.count({ where: { status: 'MENUNGGU_KONFIRMASI' } })
+  const confirmed = await prisma.booking.count({ where: { status: 'TERKONFIRMASI' } })
+  const revenue = await prisma.payment.aggregate({
+    where: { status: 'PAID' },
+    _sum: { amount: true },
+  })
+
   return {
     totalBookings,
     pendingProof,
     confirmed,
-    totalRevenue: (revenue as any)._sum.amount ?? 0,
+    totalRevenue: revenue._sum.amount ?? 0,
   }
 }
 
 export async function listBookings(page = 1, limit = 20, status?: string) {
   const where = status ? { status: status as any } : {}
-  const [items, total] = await Promise.all([
-    prisma.booking.findMany({
-      where,
-      include: {
-        package: true,
-        addons: { include: { addon: true } },
-        payments: { orderBy: { createdAt: 'asc' } },
-      },
-      orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-    prisma.booking.count({ where }),
-  ])
+  // Run sequentially to keep connection usage low on the shared database.
+  const items = await prisma.booking.findMany({
+    where,
+    include: {
+      package: true,
+      addons: { include: { addon: true } },
+      payments: { orderBy: { createdAt: 'asc' } },
+    },
+    orderBy: { createdAt: 'desc' },
+    skip: (page - 1) * limit,
+    take: limit,
+  })
+  const total = await prisma.booking.count({ where })
   return { items, total, page, limit, totalPages: Math.ceil(total / limit) }
 }
 

@@ -219,7 +219,7 @@ type S = {
   setStatus: (id: string, s: Status, label: string, note?: string, patch?: Partial<Booking>) => void
   confirmPayment: (bookingIdOrInv: string, adminNote?: string) => Promise<boolean>
   rejectPayment: (bookingIdOrInv: string, adminNote?: string) => Promise<boolean>
-  rescheduleBooking: (inv: string, date: string, start: string, end: string) => Promise<boolean>
+  rescheduleBooking: (inv: string, date: string, start: string) => Promise<boolean>
   cancelBooking: (inv: string, reason: string) => Promise<boolean>
   completeBooking: (inv: string) => Promise<boolean>
   add: (b: any) => Promise<void>
@@ -498,7 +498,7 @@ export function Provider({ children }: { children: ReactNode }) {
   }
 
   // 7. Action: Ubah Jadwal
-  const rescheduleBooking = async (inv: string, date: string, start: string, end: string): Promise<boolean> => {
+  const rescheduleBooking = async (inv: string, date: string, start: string): Promise<boolean> => {
     try {
       const res = await fetch(`${API}/bookings/${inv}/reschedule`, {
         method: 'PATCH',
@@ -506,7 +506,7 @@ export function Provider({ children }: { children: ReactNode }) {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ date, startTime: start, endTime: end }),
+        body: JSON.stringify({ date, startTime: start }),
       })
       if (res.status === 401) {
         handleUnauthorized()
