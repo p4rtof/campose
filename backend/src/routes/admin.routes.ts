@@ -11,6 +11,7 @@ import {
   rejectPayment,
 } from '../services/admin.service.js'
 import { prisma } from '../lib/prisma.js'
+import { signBookingToken } from '../lib/jwt.js'
 import { hourOf, toTime } from '../lib/time.js'
 import { serviceHours } from '../services/duration.service.js'
 
@@ -250,8 +251,8 @@ adminRoutes.post('/bookings/:code/send-payment-link', wrap(async (req, res) => {
   // Send email dengan payment link
   const { sendPaymentLinkEmail } = await import('../services/email.service.js')
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173'
-  const token = booking.code // simplified token = booking code
-  const paymentLink = `${frontendUrl}/booking/payment?code=${code}&token=${token}`
+  const token = signBookingToken(booking.code)
+  const paymentLink = `${frontendUrl}/pembayaran?code=${encodeURIComponent(booking.code)}&token=${encodeURIComponent(token)}`
   
   await sendPaymentLinkEmail({
     to: booking.email,
