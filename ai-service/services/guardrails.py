@@ -4,6 +4,7 @@ from typing import Optional
 WHATSAPP_ADMIN = "+62 821-2477-8747"
 WHATSAPP_LINK = "https://wa.me/6282124778747"
 
+# Jaring pengaman: kata kunci yang memicu eskalasi ke admin apa pun label intent-nya.
 SENSITIVE_ESCALATION_KEYWORDS = (
     "refund",
     "uang kembali",
@@ -23,6 +24,10 @@ SENSITIVE_ESCALATION_KEYWORDS = (
     "diskon khusus",
 )
 
+# Untuk intent KEBIJAKAN, pertanyaan seperti "kebijakan refund gimana?" harus dijawab dari
+# dokumen, jadi kata kunci refund tidak langsung mengeskalasi.
+POLICY_INFO_KEYWORDS = ("refund", "uang kembali", "balikin dp", "kembalikan dp")
+
 
 @dataclass
 class GuardrailDecision:
@@ -34,7 +39,7 @@ class GuardrailDecision:
 def evaluate_guardrails(user_message: str, intent: str) -> GuardrailDecision:
     msg_lower = user_message.lower().strip()
 
-    if intent == "out_of_scope":
+    if intent == "OUT_OF_DOMAIN":
         return GuardrailDecision(
             action="reject",
             canned_reply=(
@@ -44,7 +49,11 @@ def evaluate_guardrails(user_message: str, intent: str) -> GuardrailDecision:
             ),
         )
 
-    if intent == "komplain_eskalasi" or any(kw in msg_lower for kw in SENSITIVE_ESCALATION_KEYWORDS):
+    keywords = SENSITIVE_ESCALATION_KEYWORDS
+    if intent == "KEBIJAKAN":
+        keywords = tuple(k for k in keywords if k not in POLICY_INFO_KEYWORDS)
+
+    if intent == "KELUHAN" or any(kw in msg_lower for kw in keywords):
         return GuardrailDecision(
             action="escalate",
             extra_instruction=(
@@ -55,12 +64,22 @@ def evaluate_guardrails(user_message: str, intent: str) -> GuardrailDecision:
             ),
         )
 
-    if intent == "cek_jadwal":
+    if intent == "KEBIJAKAN":
         return GuardrailDecision(
             action="allow",
             extra_instruction=(
-                "PERINGATAN GUARDRAIL JADWAL: Sampaikan status jadwal berdasarkan data database yang tersedia, "
-                "namun tegaskan bahwa Campose memiliki 2 unit Photobooth Event dan ketersediaan slot final "
+                "PERINGATAN GUARDRAIL KEBIJAKAN: Jelaskan aturan sesuai dokumen resmi. Jangan menjanjikan "
+                "persetujuan refund, reschedule, atau pengecualian; refund hanya diproses setelah diverifikasi "
+                f"admin dan Finance. Untuk kasus pribadi, arahkan ke Admin Campose ({WHATSAPP_ADMIN})."
+            ),
+        )
+
+    if intent == "BOOKING":
+        return GuardrailDecision(
+            action="allow",
+            extra_instruction=(
+                "PERINGATAN GUARDRAIL JADWAL: Jika membahas ketersediaan, sampaikan status berdasarkan data database "
+                "yang tersedia, namun tegaskan bahwa Campose memiliki 2 unit Photobooth Event dan ketersediaan slot final "
                 f"tetap wajib dikonfirmasi oleh Admin Campose ({WHATSAPP_ADMIN})."
             ),
         )

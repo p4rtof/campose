@@ -1,6 +1,7 @@
 import time
 from typing import Dict, List, Optional
 
+from config.settings import settings
 from rag.retriever import RAGRetriever
 from services.gemini_client import GeminiChatClient
 from services.guardrails import evaluate_guardrails
@@ -34,7 +35,11 @@ class ChatService:
         else:
             intent, confidence = self.predictor.predict(message)
 
-        decision = evaluate_guardrails(user_message=message, intent=intent)
+        intent = intent.strip().upper()
+
+        # Confidence rendah: jangan menolak/mengeskalasi hanya berdasarkan label yang ragu-ragu.
+        guard_intent = intent if confidence >= settings.intent_confidence_threshold else "FALLBACK"
+        decision = evaluate_guardrails(user_message=message, intent=guard_intent)
         if decision.action == "reject" and decision.canned_reply:
             latency_ms = int((time.perf_counter() - start_ts) * 1000)
             return {

@@ -29,6 +29,7 @@
 - **Aturan Custom Photostrip Design (Gratis):**
   - Pelanggan dapat meminta desain custom gratis untuk kebutuhan personal maupun acara dengan mengisi formulir desain yang disediakan tim Campose.
   - **Batas Waktu Pengiriman Materi:** Materi visual (logo, palet warna, tema, referensi desain) wajib dikirimkan paling lambat **H-3 sebelum acara** agar tim memiliki waktu pengerjaan dan revisi.
+  - Custom Design Photostrip dapat dilakukan lewat linktr.ee/campose.
 
 ## 4. Hal yang Sering Salah Dipahami Pelanggan
 
