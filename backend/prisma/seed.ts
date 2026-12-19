@@ -6,9 +6,9 @@ const prisma = new PrismaClient()
 async function main() {
   // ── Packages (Upsert safe, tidak deleteMany agar tidak melanggar foreign key constraint) ──
   const packagesData = [
-    { name: '2 Jam', hours: 2, price: 1299000, isPopular: false },
-    { name: '4 Jam', hours: 4, price: 2199000, isPopular: true },
-    { name: '8 Jam', hours: 8, price: 4099000, isPopular: false },
+    { name: '2 Jam', hours: 2, price: 1349000, isPopular: false },
+    { name: '3 Jam', hours: 3, price: 1999000, isPopular: true },
+    { name: '4 Jam', hours: 4, price: 2249000, isPopular: false },
   ]
 
   for (const pkg of packagesData) {
