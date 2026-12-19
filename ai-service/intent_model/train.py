@@ -1,184 +1,179 @@
 
+import re
 import json
-import torch
-import numpy as np
+import joblib
+import pandas as pd
+import sklearn
 
 from pathlib import Path
-from torch.utils.data import Dataset, DataLoader
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
-from sklearn.metrics import accuracy_score, f1_score, classification_report
+from sklearn.pipeline import Pipeline, FeatureUnion
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import SGDClassifier
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    classification_report
+)
 
-BASE = Path(__file__).resolve().parent
-DATA = BASE / "dataset" / "intents.jsonl"
-OUT = BASE / "artifacts"
+BASE_DIR = Path(__file__).resolve().parent
+DATA_PATH = BASE_DIR / "dataset" / "intents.jsonl"
+ARTIFACT_DIR = BASE_DIR / "artifacts"
 
-MODEL_NAME = "indobenchmark/indobert-base-p1"
-EPOCHS = 5
-BATCH_SIZE = 16
-MAX_LENGTH = 64
-LR = 2e-5
-SEED = 42
+ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
 
-torch.manual_seed(SEED)
-np.random.seed(SEED)
 
-# Baca data
-with open(DATA, encoding="utf-8") as f:
-    rows = [json.loads(line) for line in f]
+def preprocess_text(text):
+    text = str(text).lower()
+    text = re.sub(r"http\S+|www\S+", " ", text)
+    text = re.sub(r"@\w+", " ", text)
+    text = re.sub(r"[^a-zA-Z0-9\s]", " ", text)
+    text = re.sub(r"\s+", " ", text)
+    return text.strip()
 
-train_rows = [r for r in rows if r["split"] == "train"]
-val_rows = [r for r in rows if r["split"] == "validation"]
-test_rows = [r for r in rows if r["split"] == "test"]
 
-labels = sorted(set(r["intent"] for r in train_rows))
-label2id = {label: i for i, label in enumerate(labels)}
-id2label = {i: label for label, i in label2id.items()}
+def main():
 
-for r in rows:
-    if r["intent"] not in label2id:
-        raise ValueError(f"Label tidak dikenal: {r['intent']}")
+    df = pd.read_json(DATA_PATH, lines=True)
 
-print("Train:", len(train_rows))
-print("Validation:", len(val_rows))
-print("Test:", len(test_rows))
-print("Labels:", labels)
+    required_columns = {"text", "intent", "split"}
+    if not required_columns.issubset(df.columns):
+        raise ValueError("Kolom dataset tidak lengkap.")
 
-tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    df = df.dropna(subset=["text", "intent", "split"]).copy()
+    df["clean_text"] = df["text"].apply(preprocess_text)
 
-class IntentDataset(Dataset):
-    def __init__(self, data):
-        self.data = data
+    X_train = df.loc[df["split"] == "train", "clean_text"]
+    y_train = df.loc[df["split"] == "train", "intent"]
 
-    def __len__(self):
-        return len(self.data)
+    X_val = df.loc[df["split"] == "validation", "clean_text"]
+    y_val = df.loc[df["split"] == "validation", "intent"]
 
-    def __getitem__(self, idx):
-        row = self.data[idx]
-        enc = tokenizer(
-            row["text"],
-            truncation=True,
-            padding="max_length",
-            max_length=MAX_LENGTH,
-            return_tensors="pt"
+    X_test = df.loc[df["split"] == "test", "clean_text"]
+    y_test = df.loc[df["split"] == "test", "intent"]
+
+    word_tfidf = TfidfVectorizer(
+        analyzer="word",
+        ngram_range=(1, 2),
+        max_features=5000,
+        min_df=1,
+        sublinear_tf=True
+    )
+
+    char_tfidf = TfidfVectorizer(
+        analyzer="char_wb",
+        ngram_range=(3, 5),
+        max_features=10000,
+        min_df=1,
+        sublinear_tf=True
+    )
+
+    features = FeatureUnion([
+        ("word", word_tfidf),
+        ("char", char_tfidf)
+    ])
+
+    pipeline = Pipeline([
+        ("features", features),
+        ("classifier", SGDClassifier(
+            loss="log_loss",
+            random_state=42,
+            max_iter=2000,
+            tol=1e-3
+        ))
+    ])
+
+    param_grid = {
+        "features__word__ngram_range": [(1, 1), (1, 2)],
+        "features__char__ngram_range": [(2, 4), (3, 5)],
+        "classifier__alpha": [0.0001, 0.001, 0.01],
+        "classifier__penalty": ["l2", "l1"]
+    }
+
+    cv = StratifiedKFold(
+        n_splits=4,
+        shuffle=True,
+        random_state=42
+    )
+
+    search = GridSearchCV(
+        pipeline,
+        param_grid,
+        scoring="f1_macro",
+        cv=cv,
+        n_jobs=-1,
+        verbose=1
+    )
+
+    search.fit(X_train, y_train)
+
+    model = search.best_estimator_
+
+    # Evaluasi validation
+    val_pred = model.predict(X_val)
+
+    # Evaluasi test satu kali setelah pemilihan model
+    test_pred = model.predict(X_test)
+
+    def calculate_metrics(y_true, y_pred):
+        return {
+            "accuracy": float(accuracy_score(y_true, y_pred)),
+            "precision": float(precision_score(
+                y_true, y_pred, average="macro", zero_division=0
+            )),
+            "recall": float(recall_score(
+                y_true, y_pred, average="macro", zero_division=0
+            )),
+            "macro_f1": float(f1_score(
+                y_true, y_pred, average="macro", zero_division=0
+            ))
+        }
+
+    validation_metrics = calculate_metrics(y_val, val_pred)
+    test_metrics = calculate_metrics(y_test, test_pred)
+
+    joblib.dump(
+        model,
+        ARTIFACT_DIR / "intent_classifier.joblib"
+    )
+
+    metadata = {
+        "model_name": "Campose Intent Classifier",
+        "model_version": "tfidf-sgd-v1",
+        "algorithm": "SGDClassifier",
+        "feature_extraction": [
+            "Word-level TF-IDF",
+            "Character-level TF-IDF"
+        ],
+        "loss": "log_loss",
+        "number_of_classes": int(df["intent"].nunique()),
+        "labels": sorted(df["intent"].unique().tolist()),
+        "best_parameters": search.best_params_,
+        "cross_validation_macro_f1": float(search.best_score_),
+        "sklearn_version": sklearn.__version__
+    }
+
+    metrics = {
+        "validation": validation_metrics,
+        "test": test_metrics,
+        "test_classification_report": classification_report(
+            y_test, test_pred, output_dict=True, zero_division=0
         )
-        item = {k: v.squeeze(0) for k, v in enc.items()}
-        item["labels"] = torch.tensor(
-            label2id[row["intent"]], dtype=torch.long
-        )
-        return item
+    }
 
-train_loader = DataLoader(
-    IntentDataset(train_rows),
-    batch_size=BATCH_SIZE,
-    shuffle=True
-)
-val_loader = DataLoader(
-    IntentDataset(val_rows),
-    batch_size=BATCH_SIZE
-)
-test_loader = DataLoader(
-    IntentDataset(test_rows),
-    batch_size=BATCH_SIZE
-)
+    with open(ARTIFACT_DIR / "metadata.json", "w") as f:
+        json.dump(metadata, f, indent=4)
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-print("Device:", device)
+    with open(ARTIFACT_DIR / "metrics.json", "w") as f:
+        json.dump(metrics, f, indent=4)
 
-model = AutoModelForSequenceClassification.from_pretrained(
-    MODEL_NAME,
-    num_labels=len(labels),
-    id2label=id2label,
-    label2id=label2id
-).to(device)
+    print("\\nBest parameters:", search.best_params_)
+    print("CV Macro F1:", search.best_score_)
+    print("Validation:", validation_metrics)
+    print("Test:", test_metrics)
 
-optimizer = torch.optim.AdamW(
-    model.parameters(),
-    lr=LR,
-    weight_decay=0.01
-)
 
-best_f1 = -1
-
-for epoch in range(EPOCHS):
-    model.train()
-    losses = []
-
-    for batch in train_loader:
-        batch = {k: v.to(device) for k, v in batch.items()}
-
-        optimizer.zero_grad()
-        outputs = model(**batch)
-        outputs.loss.backward()
-
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
-
-        losses.append(outputs.loss.item())
-
-    # Validasi
-    model.eval()
-    y_true, y_pred = [], []
-
-    with torch.no_grad():
-        for batch in val_loader:
-            batch = {k: v.to(device) for k, v in batch.items()}
-            logits = model(**batch).logits
-            preds = logits.argmax(dim=1)
-
-            y_true.extend(batch["labels"].cpu().tolist())
-            y_pred.extend(preds.cpu().tolist())
-
-    val_acc = accuracy_score(y_true, y_pred)
-    val_f1 = f1_score(
-        y_true, y_pred, average="macro", zero_division=0
-    )
-
-    print(
-        f"Epoch {epoch+1}/{EPOCHS} | "
-        f"Loss {np.mean(losses):.4f} | "
-        f"Val Accuracy {val_acc:.4f} | "
-        f"Val Macro F1 {val_f1:.4f}"
-    )
-
-    # Simpan checkpoint terbaik berdasarkan Macro F1
-    if val_f1 > best_f1:
-        best_f1 = val_f1
-        model.save_pretrained(OUT, safe_serialization=True)
-        tokenizer.save_pretrained(OUT)
-
-        with open(OUT / "labels.json", "w", encoding="utf-8") as f:
-            json.dump(label2id, f, indent=4, ensure_ascii=False)
-
-print("\nTraining selesai.")
-print("Best validation Macro F1:", best_f1)
-
-# Evaluasi test menggunakan model terbaik
-best_model = AutoModelForSequenceClassification.from_pretrained(
-    OUT
-).to(device)
-best_model.eval()
-
-y_true, y_pred = [], []
-
-with torch.no_grad():
-    for batch in test_loader:
-        batch = {k: v.to(device) for k, v in batch.items()}
-        logits = best_model(**batch).logits
-        preds = logits.argmax(dim=1)
-
-        y_true.extend(batch["labels"].cpu().tolist())
-        y_pred.extend(preds.cpu().tolist())
-
-print("\nTEST ACCURACY:", accuracy_score(y_true, y_pred))
-print(
-    "TEST MACRO F1:",
-    f1_score(y_true, y_pred, average="macro", zero_division=0)
-)
-print(
-    classification_report(
-        y_true, y_pred,
-        labels=list(range(len(labels))),
-        target_names=labels,
-        zero_division=0
-    )
-)
+if __name__ == "__main__":
+    main()

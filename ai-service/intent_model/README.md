@@ -1,63 +1,103 @@
-# intent_model/
+# Campose Intent Classification
 
-Klasifikasi intent pertanyaan pelanggan Campose (IndoBERT, `indobenchmark/indobert-base-p1`).
+Model klasifikasi intent untuk mengidentifikasi maksud pesan pengguna
+pada sistem chatbot Campose.
 
-## Isi folder
+## Model Architecture
 
+Model menggunakan kombinasi:
+- Word-level TF-IDF
+- Character-level TF-IDF
+- SGD Classifier dengan loss log_loss
+
+## Dataset
+
+Dataset terdiri dari 2.200 data teks dengan 11 kelas intent.
+Setiap kelas memiliki 200 data.
+
+Pembagian dataset:
+- Training: 1.540 data (70%)
+- Validation: 330 data (15%)
+- Testing: 330 data (15%)
+
+## Intent Labels
+
+1. booking
+2. harga_paket
+3. info_layanan
+4. kebijakan
+5. keluhan
+6. kemitraan
+7. lokasi_operasional
+8. out_of_domain
+9. pembayaran
+10. tanya_jadwal
+11. template_frame
+
+## Evaluation
+
+Final test results:
+
+| Metric | Score |
+|---|---:|
+| Accuracy | 85.15% |
+| Precision (Macro) | 85.33% |
+| Recall (Macro) | 85.15% |
+| Macro F1 | 85.02% |
+
+## Installation
+
+```bash
+pip install -r requirements.txt
 ```
-intent_model/
-├── __init__.py
-├── classifier.py        # inference: IntentClassifier().predict(text) -> (label, confidence)
-├── train.py             # training + evaluasi (val dan test)
-├── dataset/
-│   └── intents.jsonl    # data latih
-└── artifacts/           # hasil training (tidak di-commit; model disimpan di Hugging Face)
+
+## Usage
+
+```python
+from intent_model.classifier import IntentClassifier
+
+classifier = IntentClassifier()
+
+result = classifier.predict(
+    "Saya mau booking photobooth"
+)
+
+print(result)
 ```
 
-## Label intent (10 kelas)
+Example output:
 
-| Label | Diarahkan ke |
-|---|---|
-| `BOOKING` | database (jadwal) + dokumen booking |
-| `HARGA_PAKET` | database (paket, add-on, voucher) + dokumen |
-| `INFO_LAYANAN` | dokumen profil dan fasilitas |
-| `KEBIJAKAN` | dokumen kebijakan (refund, reschedule, dll.) |
-| `KELUHAN` | eskalasi ke admin WhatsApp |
-| `KEMITRAAN` | dokumen kemitraan |
-| `LOKASI_OPERASIONAL` | database (setting) + dokumen lokasi |
-| `OUT_OF_DOMAIN` | ditolak dengan sopan |
-| `PEMBAYARAN` | dokumen pembayaran |
-| `TEMPLATE_FRAME` | dokumen template dan desain |
-
-Pemetaan ada di `config/intent_routing.json`. Jika label berubah, ubah kunci di file itu dan
-tiga label yang dipakai langsung di `services/guardrails.py` (`OUT_OF_DOMAIN`, `KELUHAN`, `KEBIJAKAN`, `BOOKING`).
-
-## Format dataset (`dataset/intents.jsonl`)
-
-Satu baris satu contoh, wajib ada `split` (`train` / `validation` / `test`):
-
-```json
-{"text": "kak paket photobooth event berapa?", "intent": "HARGA_PAKET", "split": "train"}
+```python
+{
+    "intent": "booking",
+    "confidence": 0.89
+}
 ```
-
-Semua label yang ada di validation/test harus ada juga di train.
 
 ## Training
 
-Dari folder `ai-service/` (butuh `scikit-learn` untuk metrik, selain torch dan transformers):
+Run:
 
 ```bash
-pip install scikit-learn
-python -m intent_model.train
+python train.py
 ```
 
-Hasil model dan tokenizer ada di `artifacts/` lalu di-upload ke Hugging Face Hub.
+The trained model and evaluation artifacts are saved
+inside the artifacts directory.
 
-## Dipakai di ai-service
+## Project Structure
 
-- `api/routes.py` memuat `IntentClassifier` saat server start. Repo Hugging Face default ada di `classifier.py`;
-  bisa diganti lewat `INTENT_MODEL_REPO` di `.env`.
-- Jika repo private, isi `HF_TOKEN` (token tipe Read) di `.env`.
-- Jika model gagal dimuat, service memakai prediktor keyword sementara dan menulis pesan error di log.
-  `GET /api/v1/health` menampilkan `intent_predictor` yang sedang aktif.
-- Confidence di bawah `INTENT_CONFIDENCE_THRESHOLD` (default 0.65) otomatis jatuh ke fallback RAG.
+```text
+intent_model/
+├── artifacts/
+│   ├── intent_classifier.joblib
+│   ├── metadata.json
+│   └── metrics.json
+├── dataset/
+│   └── intents.jsonl
+├── __init__.py
+├── classifier.py
+├── train.py
+├── requirements.txt
+└── README.md
+```
